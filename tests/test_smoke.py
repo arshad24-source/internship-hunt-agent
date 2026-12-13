@@ -8,8 +8,8 @@ def test_python_version() -> None:
 
 
 def test_core_imports() -> None:
+    import anthropic  # noqa: F401
     import dateparser  # noqa: F401
-    import langchain_anthropic  # noqa: F401
     import langgraph  # noqa: F401
     import pydantic  # noqa: F401
     import yaml  # noqa: F401

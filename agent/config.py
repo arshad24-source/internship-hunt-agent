@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from agent.schemas import DraftKind, Label
 
@@ -15,22 +16,54 @@ DEFAULT_SETTINGS_PATH = REPO_ROOT / "config" / "settings.yaml"
 
 _MODEL_SPEC = r"^[a-z][a-z0-9_]*:\S+$"  # "<provider>:<model>"
 
+NodeName = Literal["classify", "extract", "draft"]
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class ModelsConfig(_Strict):
-    classify: str = Field(pattern=_MODEL_SPEC)
-    extract: str = Field(pattern=_MODEL_SPEC)
-    draft: str = Field(pattern=_MODEL_SPEC)
+class NodeLLMConfig(_Strict):
+    model: str = Field(pattern=_MODEL_SPEC)
+    effort: Effort | None = None
+    max_tokens: int = Field(gt=0, le=128_000)
+    refusal_fallback: bool = False
+
+    @property
+    def provider(self) -> str:
+        return self.model.split(":", 1)[0]
+
+    @property
+    def model_id(self) -> str:
+        return self.model.split(":", 1)[1]
+
+
+class NodesConfig(_Strict):
+    classify: NodeLLMConfig
+    extract: NodeLLMConfig
+    draft: NodeLLMConfig
+
+    def get(self, node: NodeName) -> NodeLLMConfig:
+        return getattr(self, node)
 
 
 class LLMConfig(_Strict):
-    temperature: float = Field(ge=0.0, le=2.0)
-    max_tokens: int = Field(gt=0)
     timeout_seconds: float = Field(gt=0)
     max_retries: int = Field(ge=0)
+
+
+class ModelPricing(_Strict):
+    """USD per million tokens."""
+
+    input: float = Field(ge=0)
+    output: float = Field(ge=0)
+    cache_read: float = Field(ge=0)
+    cache_write: float = Field(ge=0)
+
+
+class CandidateConfig(_Strict):
+    name: str = Field(min_length=1, max_length=80)
 
 
 class ClassifyConfig(_Strict):
@@ -49,11 +82,22 @@ class DraftConfig(_Strict):
 
 
 class Settings(_Strict):
+    candidate: CandidateConfig
     labels: list[Label]
-    models: ModelsConfig
+    nodes: NodesConfig
     llm: LLMConfig
+    pricing_usd_per_mtok: dict[str, ModelPricing]
     classify: ClassifyConfig
     draft: DraftConfig
+
+    @model_validator(mode="after")
+    def _every_node_model_is_priced(self) -> Settings:
+        """Cost tracking is mandatory (CLAUDE.md), so an unpriced model is a config error."""
+        for name in ("classify", "extract", "draft"):
+            spec = self.nodes.get(name).model
+            if spec not in self.pricing_usd_per_mtok:
+                raise ValueError(f"nodes.{name}.model {spec!r} has no pricing_usd_per_mtok entry")
+        return self
 
     @field_validator("labels")
     @classmethod

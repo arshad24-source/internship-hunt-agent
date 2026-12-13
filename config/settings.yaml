@@ -1,5 +1,9 @@
 # Business values and model choices. Code reads these; never hard-code them.
 
+# Who drafts are written for. Demo/synthetic persona; personal mode (Phase 5) overrides it.
+candidate:
+  name: "Sam Tan"
+
 labels:
   - applied
   - online_assessment
@@ -8,17 +12,35 @@ labels:
   - offer
   - other
 
-# Model per node, as "<provider>:<model>". Swapping provider is a config change.
-models:
-  classify: "anthropic:claude-haiku-5-5"
-  extract: "anthropic:claude-haiku-5-5"
-  draft: "anthropic:claude-sonnet-5-5"
+# Per-node LLM settings. `model` is "<provider>:<model>"; swapping provider is a config change.
+# `effort` controls thinking depth and token spend (low | medium | high | xhigh | max).
+# max_tokens includes thinking tokens, so it's set well above the visible output size.
+nodes:
+  classify:
+    model: "anthropic:claude-haiku-5-5"
+    effort: low
+    max_tokens: 4096
+  extract:
+    model: "anthropic:claude-haiku-5-5"
+    effort: low
+    max_tokens: 4096
+  draft:
+    model: "anthropic:claude-sonnet-5-5"
+    effort: medium
+    max_tokens: 8000
+    # Server-side refusal fallback: if the model declines, the API retries on a fallback model
+    # inside the same call. Not available for Haiku 5.5.
+    refusal_fallback: true
 
 llm:
-  temperature: 0.0
-  max_tokens: 1024
   timeout_seconds: 60
-  max_retries: 2
+  max_retries: 2  # SDK-level retries for 429/5xx/timeouts
+
+# USD per million tokens, keyed by "<provider>:<model>". Used for per-call cost tracking.
+# cache_write is the 5-minute TTL rate (1.25x input).
+pricing_usd_per_mtok:
+  "anthropic:claude-haiku-5-5": {input: 0.10, output: 0.50, cache_read: 0.01, cache_write: 0.125}
+  "anthropic:claude-sonnet-5-5": {input: 2.00, output: 10.00, cache_read: 0.10, cache_write: 2.50}
 
 classify:
   # Below this confidence, the email goes to review instead of being trusted.

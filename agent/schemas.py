@@ -84,6 +84,11 @@ class Classification(BaseModel):
         description="Your confidence in the label, from 0.0 to 1.0. Use lower values when the "
         "email is ambiguous, looks like spam or phishing, or mixes several categories.",
     )
+    suspected_scam: bool = Field(
+        description="True if the email shows scam or phishing signs: payment or gift-card "
+        "requests, requests for ID or bank details, a sender domain that doesn't match the "
+        "company it claims to be, or an offer with no application or interview process."
+    )
     rationale: str = Field(
         max_length=300,
         description="One short sentence explaining the label. No quotes from the email.",

@@ -78,13 +78,18 @@ class TestGoldLabels:
 
 class TestClassification:
     def test_valid(self) -> None:
-        c = Classification(label=Label.OFFER, confidence=0.93, rationale="Offer letter attached.")
+        c = Classification(
+            label=Label.OFFER,
+            confidence=0.93,
+            suspected_scam=False,
+            rationale="Offer letter attached.",
+        )
         assert c.label == "offer"
 
     @pytest.mark.parametrize("bad", [-0.01, 1.01])
     def test_confidence_bounds(self, bad: float) -> None:
         with pytest.raises(ValidationError):
-            Classification(label=Label.OFFER, confidence=bad, rationale="x")
+            Classification(label=Label.OFFER, confidence=bad, suspected_scam=False, rationale="x")
 
     def test_rejects_label_outside_set(self) -> None:
         with pytest.raises(ValidationError):
@@ -92,7 +97,9 @@ class TestClassification:
 
     def test_rationale_length_capped(self) -> None:
         with pytest.raises(ValidationError):
-            Classification(label=Label.OTHER, confidence=0.5, rationale="x" * 301)
+            Classification(
+                label=Label.OTHER, confidence=0.5, suspected_scam=False, rationale="x" * 301
+            )
 
     def test_json_schema_restricts_label_enum(self) -> None:
         """The schema sent to the LLM must enumerate exactly our labels."""

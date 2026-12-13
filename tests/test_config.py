@@ -25,7 +25,9 @@ def test_committed_settings_load() -> None:
     s = get_settings()
     assert set(s.labels) == set(Label)
     assert 0.0 <= s.classify.review_threshold <= 1.0
-    assert s.models.classify.startswith("anthropic:")
+    assert s.nodes.classify.provider == "anthropic"
+    assert s.nodes.classify.model_id == "claude-haiku-5-5"
+    assert s.nodes.draft.refusal_fallback is True
     assert s.draft.kinds[Label.INTERVIEW] is DraftKind.CONFIRM_INTERVIEW
 
 
@@ -74,7 +76,7 @@ def test_threshold_out_of_range_fails(tmp_path: Path, bad: float) -> None:
 @pytest.mark.parametrize("bad", ["claude-haiku-5-5", "anthropic:", "Anthropic:x", "anthropic: x"])
 def test_model_spec_requires_provider_prefix(tmp_path: Path, bad: str) -> None:
     data = _raw()
-    data["models"]["classify"] = bad
+    data["nodes"]["classify"]["model"] = bad
     with pytest.raises(ValidationError):
         load_settings_from(_write(tmp_path, data))
 
@@ -89,5 +91,27 @@ def test_draft_kind_for_other_rejected(tmp_path: Path) -> None:
 def test_unknown_draft_kind_rejected(tmp_path: Path) -> None:
     data = _raw()
     data["draft"]["kinds"]["offer"] = "negotiate_salary"
+    with pytest.raises(ValidationError):
+        load_settings_from(_write(tmp_path, data))
+
+
+def test_unpriced_model_fails(tmp_path: Path) -> None:
+    data = _raw()
+    data["nodes"]["draft"]["model"] = "anthropic:claude-opus-5-5"
+    with pytest.raises(ValidationError, match="has no pricing"):
+        load_settings_from(_write(tmp_path, data))
+
+
+def test_unknown_effort_fails(tmp_path: Path) -> None:
+    data = _raw()
+    data["nodes"]["classify"]["effort"] = "turbo"
+    with pytest.raises(ValidationError):
+        load_settings_from(_write(tmp_path, data))
+
+
+def test_temperature_is_not_a_setting(tmp_path: Path) -> None:
+    """Current Claude models reject non-default temperature; the key must not creep back."""
+    data = _raw()
+    data["llm"]["temperature"] = 0.0
     with pytest.raises(ValidationError):
         load_settings_from(_write(tmp_path, data))

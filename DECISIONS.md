@@ -7,11 +7,29 @@ Phase 1 defaults to Anthropic (Haiku for classify/extract, Sonnet for draft). Mo
 `config/settings.yaml` as `"<provider>:<model>"`, so a second provider for the Phase 3 comparison is
 one extra integration package plus a config change.
 
-## 2026-12-13 — Own provider map instead of `langchain.init_chat_model`
-`init_chat_model` lives in the full `langchain` package, which we don't otherwise need. `agent/llm.py`
-has a small map from provider prefix to LangChain chat-model class (currently only `anthropic`).
-It still returns LangChain chat models, so `.with_structured_output()` and the Langfuse LangChain
-callback (Phase 3) work unchanged.
+## 2026-12-13 — Official `anthropic` SDK behind our own adapter (replaces LangChain chat models)
+*Supersedes the earlier "own provider map instead of `init_chat_model`" entry.* The plan used
+`langchain-anthropic` + `with_structured_output`. Checking the current API showed three problems:
+1. Current Claude models reject non-default `temperature` (400), and the SDK no longer accepts it.
+2. LangChain's default structured-output method forces a tool call; Sonnet 5.5 rejects forced
+   `tool_choice` (400). The API now has native structured outputs (`messages.parse(output_format=)`).
+3. CLAUDE.md forbids raw email content in Langfuse. The LangChain callback traces full prompts.
+
+So `agent/llm.py` calls the official SDK directly through a small `ProviderAdapter`, and returns a
+sanitised `LLMUsage` (tokens, cost, latency, prompt version, no content) that Phase 3 will send to
+Langfuse. Provider-agnosticism is kept: `"<provider>:<model>"` in config picks the adapter. LangGraph
+remains the orchestrator (it brings `langchain-core`, which we don't otherwise use).
+
+## 2026-12-13 — Effort instead of temperature; refusal fallback on the draft node
+Thinking depth is set per node with `output_config.effort` (`low` for classify/extract on Haiku,
+`medium` for draft on Sonnet). The draft node enables server-side refusal fallback
+(`fallbacks: "default"`); Haiku 5.5 has none. All refusals, truncations and schema violations raise
+typed `LLMError`s that carry usage, so failed calls are still costed and nodes can route them to review.
+
+## 2026-12-13 — Classifier reports `suspected_scam` separately from the label
+A confident "other" on a look-alike scam would otherwise never reach review. The model reports scam
+signs as a boolean; deterministic code (M4) routes it to review. Prompt injections are not part of
+this flag (see the `expect_needs_review` entry).
 
 ## 2026-12-13 — Template-based synthetic data, no Faker, no LLM
 The generator uses curated word lists and templates driven by `random.Random(seed)`. Gold labels are
