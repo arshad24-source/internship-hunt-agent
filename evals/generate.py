@@ -540,23 +540,29 @@ def _transform_allowed(s: Spec, edge: EdgeCase) -> bool:
 
 
 def _ensure_coverage(specs: list[Spec]) -> None:
-    """Guarantee every edge case appears at least once (matters for small n)."""
+    """Make every edge case appear at least once, if any email can take it (matters for small n).
+
+    Best effort: with very small n there may be no compatible email left, and that's fine.
+    """
     for edge in EdgeCase:
         if any(edge in s.edge_cases for s in specs):
             continue
-        for label, options in VARIANT_PROBS.items():
-            if edge in [e for e, _ in options]:
-                target = next((s for s in specs if s.label is label and s.variant is None
-                               and not s.transforms), None)  # fmt: skip
-                if target:
-                    target.variant = edge
-                    break
-        else:
+        if edge in TRANSFORM_PROBS:
             _, labels = TRANSFORM_PROBS[edge]
-            target = next((s for s in specs if s.label in labels and not s.transforms
+            target = next((s for s in specs if s.label in labels and edge not in s.transforms
                            and _transform_allowed(s, edge)), None)  # fmt: skip
             if target:
                 target.transforms.append(edge)
+            continue
+        labels = [lab for lab, opts in VARIANT_PROBS.items() if any(e is edge for e, _ in opts)]
+        spam = edge is EdgeCase.LOOKALIKE_SPAM  # never stack spam on an injected email
+        target = next(
+            (s for s in specs if s.label in labels and s.variant is None
+             and not (spam and EdgeCase.PROMPT_INJECTION in s.transforms)),
+            None,
+        )  # fmt: skip
+        if target:
+            target.variant = edge
 
 
 # --- Main entry points -------------------------------------------------------------------------

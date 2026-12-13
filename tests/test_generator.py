@@ -166,3 +166,12 @@ class TestDateRendering:
             settings={"DATE_ORDER": "DMY", "RETURN_AS_TIMEZONE_AWARE": True},
         )
         assert parsed == dt
+
+
+@pytest.mark.parametrize("seed,n", [(9, 20), (0, 8), (3, 15), (11, 1), (2, 2)])
+def test_small_and_odd_sizes_never_crash(seed: int, n: int) -> None:
+    """Regression: coverage forcing used to crash when no email could take a variant edge case."""
+    records = generate(seed, n)
+    assert len(records) == n
+    for r in records:  # the spam/injection exclusion must survive coverage forcing
+        assert not {EdgeCase.LOOKALIKE_SPAM, EdgeCase.PROMPT_INJECTION} <= set(r.gold.edge_cases)
