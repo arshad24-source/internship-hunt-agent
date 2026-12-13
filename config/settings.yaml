@@ -1,0 +1,33 @@
+# Business values and model choices. Code reads these; never hard-code them.
+
+labels:
+  - applied
+  - online_assessment
+  - interview
+  - rejection
+  - offer
+  - other
+
+# Model per node, as "<provider>:<model>". Swapping provider is a config change.
+models:
+  classify: "anthropic:claude-haiku-5-5"
+  extract: "anthropic:claude-haiku-5-5"
+  draft: "anthropic:claude-sonnet-5-5"
+
+llm:
+  temperature: 0.0
+  max_tokens: 1024
+  timeout_seconds: 60
+  max_retries: 2
+
+classify:
+  # Below this confidence, the email goes to review instead of being trusted.
+  review_threshold: 0.75
+
+# Which labels get a drafted reply, and what kind.
+draft:
+  kinds:
+    applied: follow_up
+    online_assessment: acknowledge
+    interview: confirm_interview
+    offer: thank_you
