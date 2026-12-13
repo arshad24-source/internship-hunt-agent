@@ -1,0 +1,2 @@
+# Keep LF everywhere so generated datasets are byte-identical across machines and checkouts.
+* text=auto eol=lf
