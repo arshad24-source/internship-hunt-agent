@@ -62,3 +62,20 @@ in editable mode. hatchling is a build-time tool only and adds no runtime depend
 `dateparser` resolves "next Tuesday" written on a Monday to the following day, and people disagree
 on its meaning too. Templates use absolute dates, plus "tomorrow" (unambiguous). Normalisation
 must also force day-first order: `dateparser` reads `5/3/2026` as 3 May by default.
+
+## 2026-12-13 — Deterministic guards around LLM output (normalize and draft)
+Code, not prompts, decides what's trusted:
+- **Timezone check:** each date span is parsed twice under two different default timezones. If the
+  instants differ, no timezone was written. The time is then assumed to be in the email's own
+  timezone and the email goes to review.
+- **Not-a-date guard:** `dateparser` turns strings like "n/a" into dates, so a span must contain a
+  digit or today/tomorrow/tonight.
+- **Date-only spans:** a date-only deadline means 23:59 that day ("complete by 6 March"). A
+  date-only interview time can't go on a calendar, so it goes to review.
+- **Links:** only http(s) with a host, and only if the exact URL appears in the email. This blocks
+  hallucinated or injected links.
+- **Drafts:** a draft that mentions any URL or email address not present in the original email goes
+  to review. This catches an injection that tries to send data elsewhere. No draft is written for a
+  suspected scam.
+- **Past dates:** a parsed date before the email's received time goes to review (e.g. the original
+  slot of a rescheduled interview was picked).

@@ -6,7 +6,6 @@ so they double as extraction instructions. Keep them precise.
 
 from __future__ import annotations
 
-from datetime import datetime
 from enum import StrEnum
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -30,6 +29,23 @@ class EdgeCase(StrEnum):
     NON_ENGLISH = "non_english"
     LOOKALIKE_SPAM = "lookalike_spam"
     PROMPT_INJECTION = "prompt_injection"
+
+
+class ReviewReason(StrEnum):
+    """Why an email needs a human. Set by deterministic code, never by the LLM directly."""
+
+    LOW_CONFIDENCE = "low_confidence"
+    SUSPECTED_SCAM = "suspected_scam"
+    LLM_REFUSED = "llm_refused"
+    LLM_FAILED = "llm_failed"
+    TIMEZONE_AMBIGUOUS = "timezone_ambiguous"
+    UNPARSEABLE_DATE = "unparseable_date"
+    MISSING_INTERVIEW_TIME = "missing_interview_time"
+    MISSING_DEADLINE = "missing_deadline"
+    DATE_IN_PAST = "date_in_past"
+    INVALID_LINK = "invalid_link"
+    LINK_NOT_IN_EMAIL = "link_not_in_email"
+    DRAFT_UNVERIFIED_CONTENT = "draft_unverified_content"
 
 
 class DraftKind(StrEnum):
@@ -124,11 +140,12 @@ class Extraction(BaseModel):
 class NormalizedFields(BaseModel):
     """Output of the deterministic normalize node."""
 
-    deadline: datetime | None = None
-    interview_datetime: datetime | None = None
+    deadline: AwareDatetime | None = None
+    interview_datetime: AwareDatetime | None = None
     interview_link: str | None = None
+    # True if a date was written without a timezone; the value then assumes the email's own
+    # timezone and the email is sent for review.
     timezone_ambiguous: bool = False
-    issues: list[str] = Field(default_factory=list)
 
 
 class Draft(BaseModel):
