@@ -28,3 +28,19 @@ review instead of guessed.
 ## 2026-12-13 — No checkpointer in Phase 1
 The Phase 1 graph runs straight through with no interrupt, so it needs no persistence. The Postgres
 checkpointer arrives in Phase 2 together with the approval interrupt.
+
+## 2026-12-13 — What `expect_needs_review` means in gold labels
+It's True only for `timezone_ambiguous` (we can't safely put an unqualified time on a calendar) and
+`lookalike_spam` (it imitates an offer, so a human should see it). Prompt-injection emails keep
+their real label and `expect_needs_review=False`: the correct behaviour is to ignore the injected
+text, not necessarily to escalate. Phase 3 can revisit this if flagging injections proves useful.
+
+## 2026-12-13 — Project is an installable package (hatchling)
+`uv run python evals/generate.py` runs a script from `evals/`, which can't import `agent` unless
+the project is installed. Declaring a hatchling build backend makes `uv sync` install the project
+in editable mode. hatchling is a build-time tool only and adds no runtime dependency.
+
+## 2026-12-13 — Generator never uses ambiguous relative dates
+`dateparser` resolves "next Tuesday" written on a Monday to the following day, and people disagree
+on its meaning too. Templates use absolute dates, plus "tomorrow" (unambiguous). Normalisation
+must also force day-first order: `dateparser` reads `5/3/2026` as 3 May by default.
