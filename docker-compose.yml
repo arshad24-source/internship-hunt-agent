@@ -1,0 +1,21 @@
+# Local Postgres for the tracker, approvals, audit log and LangGraph checkpoints.
+# Start with: docker compose up -d db
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hunt}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hunt}
+      POSTGRES_DB: ${POSTGRES_DB:-hunt}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hunt}"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

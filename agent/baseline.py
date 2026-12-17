@@ -11,7 +11,7 @@ import re
 
 from agent.llm import FakeLLM
 from agent.prompt_loader import RenderedPrompt
-from agent.schemas import Classification, Draft, Extraction, Label
+from agent.schemas import Classification, Draft, Extraction, Label, Plan, ToolChoice
 
 _SUBJECT_RE = re.compile(r"<subject>(.*?)</subject>", re.DOTALL)
 _BODY_RE = re.compile(r"<body>\n(.*)\n</body>", re.DOTALL)
@@ -125,5 +125,18 @@ def draft(prompt: RenderedPrompt) -> Draft:
     )
 
 
+def plan(prompt: RenderedPrompt) -> Plan:
+    """Use every allowed tool except clarification; events only when a date was verified."""
+    allowed = re.search(r"^Tools you may choose from: (.*)$", prompt.user, re.MULTILINE)
+    names = [t.strip() for t in allowed.group(1).split(",")] if allowed else []
+    has_date = any(
+        not re.search(rf"^- {field}: unknown$", prompt.user, re.MULTILINE)
+        for field in ("Interview date/time", "Deadline")
+    )
+    skip = {ToolChoice.REQUEST_CLARIFICATION} | (set() if has_date else {ToolChoice.PROPOSE_EVENT})
+    tools = [ToolChoice(n) for n in names if n and n not in skip]
+    return Plan(tools=tools, reason="Baseline: all allowed tools.")
+
+
 def baseline_llm() -> FakeLLM:
-    return FakeLLM({"classify": classify, "extract": extract, "draft": draft})
+    return FakeLLM({"classify": classify, "extract": extract, "plan": plan, "draft": draft})

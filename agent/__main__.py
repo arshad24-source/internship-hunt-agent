@@ -112,8 +112,13 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--fake-llm", action="store_true",
                      help="use the offline keyword baseline instead of a real model")  # fmt: skip
     run.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    run.set_defaults(func=cmd_run)
+
+    from agent.cli_workflow import register
+
+    register(sub)
     args = parser.parse_args(argv)
-    return cmd_run(args)
+    return args.func(args)
 
 
 if __name__ == "__main__":

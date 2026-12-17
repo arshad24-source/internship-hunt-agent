@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import anthropic
@@ -87,5 +88,52 @@ def mock_anthropic() -> Callable[..., tuple[anthropic.Anthropic, RecordingTransp
             http_client=DefaultHttpxClient(transport=httpx2.MockTransport(transport)),
         )
         return client, transport
+
+    return make
+
+
+# --- Phase 2: database + workflow fixtures -----------------------------------------------------
+
+
+@dataclass
+class WorkflowEnv:
+    sf: Any
+    gmail: Any
+    calendar: Any
+    executor: Any
+    svc: Any
+    graph: Any
+    llm: Any
+
+
+@pytest.fixture
+def session_factory(tmp_path):
+    from db.models import Base
+    from db.session import make_engine, make_session_factory
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    Base.metadata.create_all(engine)
+    yield make_session_factory(engine)
+    engine.dispose()
+
+
+@pytest.fixture
+def make_env(session_factory, settings):
+    """Build a workflow environment; pass `llm=` to script the model (defaults to baseline)."""
+    from agent.baseline import baseline_llm
+    from agent.checkpoint import memory_checkpointer
+    from agent.executor import Executor
+    from agent.workflow import Services, build_workflow
+    from mcp_server.backends import MockCalendar, MockGmail
+
+    def make(llm=None) -> WorkflowEnv:
+        gmail, calendar = MockGmail(session_factory), MockCalendar(session_factory)
+        executor = Executor(
+            session_factory, gmail, calendar, settings.executor, sleep=lambda s: None
+        )
+        llm = llm or baseline_llm()
+        svc = Services(session_factory, executor, llm, settings)
+        graph = build_workflow(svc, memory_checkpointer())
+        return WorkflowEnv(session_factory, gmail, calendar, executor, svc, graph, llm)
 
     return make

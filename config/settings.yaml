@@ -24,6 +24,10 @@ nodes:
     model: "anthropic:claude-haiku-5-5"
     effort: low
     max_tokens: 4096
+  plan:
+    model: "anthropic:claude-haiku-5-5"
+    effort: low
+    max_tokens: 4096
   draft:
     model: "anthropic:claude-sonnet-5-5"
     effort: medium
@@ -53,3 +57,21 @@ draft:
     online_assessment: acknowledge
     interview: confirm_interview
     offer: thank_you
+
+# Which tools the plan step may choose per label. The LLM picks from these; code drops anything
+# else, so a prompt injection can't make the agent use a tool the label doesn't allow.
+plan:
+  allowed_tools:
+    applied: [update_tracker, draft_reply, request_clarification]
+    online_assessment: [update_tracker, draft_reply, propose_event, request_clarification]
+    interview: [update_tracker, draft_reply, propose_event, request_clarification]
+    rejection: [update_tracker, request_clarification]
+    offer: [update_tracker, draft_reply, propose_event, request_clarification]
+
+calendar:
+  interview_minutes: 60
+  deadline_reminder_minutes: 30  # deadline events end at the deadline
+
+executor:
+  max_attempts: 3
+  backoff_seconds: 1.0

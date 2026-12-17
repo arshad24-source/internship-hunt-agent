@@ -13,6 +13,7 @@ from agent.schemas import (
     EmailRecord,
     Extraction,
     NormalizedFields,
+    Plan,
     ReviewReason,
 )
 
@@ -22,6 +23,7 @@ class PipelineState(TypedDict, total=False):
     classification: Classification | None
     extraction: Extraction | None
     normalized: NormalizedFields | None
+    plan: Plan | None
     draft_kind: DraftKind | None
     draft: Draft | None
     skipped: bool
@@ -30,6 +32,10 @@ class PipelineState(TypedDict, total=False):
     review_reasons: Annotated[list[ReviewReason], operator.add]
     errors: Annotated[list[str], operator.add]  # sanitised messages only, never email content
     llm_usage: Annotated[list[LLMUsage], operator.add]
+    # Workflow (Phase 2) fields, set by persistence/execution nodes.
+    application_id: int | None
+    action_ids: list[int]
+    execution_results: list[dict]
 
 
 def initial_state(email: EmailRecord) -> PipelineState:

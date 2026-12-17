@@ -79,3 +79,32 @@ Code, not prompts, decides what's trusted:
   suspected scam.
 - **Past dates:** a parsed date before the email's received time goes to review (e.g. the original
   slot of a rescheduled interview was picked).
+
+## 2026-12-17 — Phase 2: who can approve
+Humans record decisions in the DB through the CLI (later the API), bound to the payload hash they
+were shown (`approve <id> --hash <prefix>`). The graph's approval node only checks whether anything
+is still pending and then pauses with `interrupt()`. The graph, the plan step and MCP clients have
+no way to create an approval. The executor re-verifies hash, version and approval row on every run.
+
+## 2026-12-17 — Tracker updates: automatic when confident, approved when flagged
+Tracker writes are internal and go through a code-enforced state machine, so confident results are
+applied directly. If the email is flagged for review, the status change becomes an `update_tracker`
+action that waits for approval like email and calendar actions.
+
+## 2026-12-17 — Idempotency for external calls
+Each execution gets the key `act-<id>-v<version>`, stored before the call. Calendar event ids and
+email Message-IDs are derived from that key (Google Calendar accepts client-chosen event ids; Gmail
+keeps a client-set Message-ID and can search it with `rfc822msgid:`). A timeout after the request
+was sent leaves the action `unknown`; `resume` looks it up by key before retrying.
+Calendar proposals are also de-duplicated by (company, role, kind, start time), so a forwarded copy
+of an invite doesn't propose a second event.
+
+## 2026-12-17 — MCP server surface (MCP SDK v2)
+Read tools plus one guarded `execute_approved_action`. No send, approve, delete, archive or label
+tools exist. Backends live in `mcp_server/backends.py` (one file instead of gmail.py/calendar.py,
+since the mock implementations are small); tracker logic lives in `db/tracker.py`.
+
+## 2026-12-17 — SQLite for tests, Postgres for real runs
+Models avoid Postgres-only types so the test suite runs offline on SQLite with the in-memory
+checkpointer. Commands that pause and resume graphs across processes (`sync`, `approve`, `reject`,
+`resume`) require Postgres. A Postgres migration test runs when `TEST_POSTGRES_URL` is set.

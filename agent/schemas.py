@@ -46,6 +46,19 @@ class ReviewReason(StrEnum):
     INVALID_LINK = "invalid_link"
     LINK_NOT_IN_EMAIL = "link_not_in_email"
     DRAFT_UNVERIFIED_CONTENT = "draft_unverified_content"
+    AGENT_REQUESTED_CLARIFICATION = "agent_requested_clarification"
+    MISSING_COMPANY_OR_ROLE = "missing_company_or_role"
+    TRACKER_TRANSITION_BLOCKED = "tracker_transition_blocked"
+    TRACKER_REOPENED = "tracker_reopened"
+
+
+class ToolChoice(StrEnum):
+    """Tools the plan step can choose. Side-effecting ones only ever produce *proposals*."""
+
+    UPDATE_TRACKER = "update_tracker"
+    DRAFT_REPLY = "draft_reply"
+    PROPOSE_EVENT = "propose_event"
+    REQUEST_CLARIFICATION = "request_clarification"
 
 
 class DraftKind(StrEnum):
@@ -155,3 +168,14 @@ class Draft(BaseModel):
     body: str = Field(
         max_length=4000, description="Plain-text reply body, signed as the candidate."
     )
+
+
+class Plan(BaseModel):
+    """Output of the plan node."""
+
+    tools: list[ToolChoice] = Field(
+        max_length=4,
+        description="The tools to use for this email, each at most once. Choose only what the "
+        "email actually calls for.",
+    )
+    reason: str = Field(max_length=300, description="One short sentence. No quotes from the email.")

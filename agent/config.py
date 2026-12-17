@@ -9,14 +9,14 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from agent.schemas import DraftKind, Label
+from agent.schemas import DraftKind, Label, ToolChoice
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SETTINGS_PATH = REPO_ROOT / "config" / "settings.yaml"
 
 _MODEL_SPEC = r"^[a-z][a-z0-9_]*:\S+$"  # "<provider>:<model>"
 
-NodeName = Literal["classify", "extract", "draft"]
+NodeName = Literal["classify", "extract", "plan", "draft"]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
@@ -42,6 +42,7 @@ class NodeLLMConfig(_Strict):
 class NodesConfig(_Strict):
     classify: NodeLLMConfig
     extract: NodeLLMConfig
+    plan: NodeLLMConfig
     draft: NodeLLMConfig
 
     def get(self, node: NodeName) -> NodeLLMConfig:
@@ -81,6 +82,27 @@ class DraftConfig(_Strict):
         return v
 
 
+class PlanConfig(_Strict):
+    allowed_tools: dict[Label, list[ToolChoice]]
+
+    @field_validator("allowed_tools")
+    @classmethod
+    def _no_tools_for_other(cls, v: dict[Label, list[ToolChoice]]) -> dict:
+        if Label.OTHER in v:
+            raise ValueError("'other' emails are skipped and must not have tools")
+        return v
+
+
+class CalendarConfig(_Strict):
+    interview_minutes: int = Field(gt=0, le=600)
+    deadline_reminder_minutes: int = Field(gt=0, le=600)
+
+
+class ExecutorConfig(_Strict):
+    max_attempts: int = Field(ge=1, le=10)
+    backoff_seconds: float = Field(ge=0)
+
+
 class Settings(_Strict):
     candidate: CandidateConfig
     labels: list[Label]
@@ -89,11 +111,14 @@ class Settings(_Strict):
     pricing_usd_per_mtok: dict[str, ModelPricing]
     classify: ClassifyConfig
     draft: DraftConfig
+    plan: PlanConfig
+    calendar: CalendarConfig
+    executor: ExecutorConfig
 
     @model_validator(mode="after")
     def _every_node_model_is_priced(self) -> Settings:
         """Cost tracking is mandatory (CLAUDE.md), so an unpriced model is a config error."""
-        for name in ("classify", "extract", "draft"):
+        for name in ("classify", "extract", "plan", "draft"):
             spec = self.nodes.get(name).model
             if spec not in self.pricing_usd_per_mtok:
                 raise ValueError(f"nodes.{name}.model {spec!r} has no pricing_usd_per_mtok entry")
