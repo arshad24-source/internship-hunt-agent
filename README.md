@@ -4,6 +4,9 @@ A personal agentic workflow that reads job-related emails, classifies them, extr
 updates an application tracker, drafts replies and proposes calendar events. **It never sends
 email or touches a calendar without a human approval recorded in the database.**
 
+**Live demo:** https://internship-hunt-demo.onrender.com: a fake inbox, so click "Process new
+emails" and then approve or reject in the queue. On the free tier the first load can take ~1 minute.
+
 > Status: Phases 1–4 done: synthetic data, LangGraph workflow with approval interrupt, Postgres
 > tracker and audit log, MCP server with mocked Gmail and Calendar, eval harness, Langfuse tracing,
 > FastAPI + React approval UI, and a Docker image for the public demo. Phase 5 (real Gmail) is next.
@@ -68,7 +71,8 @@ http://localhost:8000. [render.yaml](render.yaml) deploys the same image as the 
 **Demo mode** (default, `HUNT_MODE=demo`) runs on synthetic emails with its own database and mock
 mailbox and calendar. It can't reach Google, it refuses to share the personal database, it
 rate-limits writes, and it caps LLM spend per day. These rules are enforced in
-[api/runtime.py](api/runtime.py), not the UI. **Personal mode** needs `HUNT_API_TOKEN`.
+[api/runtime.py](api/runtime.py), not the UI. All visitors share one demo inbox, and "Reset demo"
+restores it. **Personal mode** needs `HUNT_API_TOKEN`.
 
 ## Evals
 
