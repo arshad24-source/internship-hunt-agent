@@ -83,3 +83,14 @@ demo:
   inbox_size: 24              # synthetic emails seeded on start / reset
   dataset: evals/datasets/synthetic_v1.jsonl
   sync_batch: 8               # emails processed per "sync" click
+
+# Personal mode (HUNT_MODE=personal): your real Gmail + Calendar, run locally only.
+personal:
+  # Gmail search. Read-only: the agent never labels, archives or deletes anything.
+  gmail_query: "in:inbox newer_than:14d -category:promotions -category:social"
+  max_emails_per_sync: 20
+  max_body_chars: 8000      # longer bodies are truncated before the LLM sees them
+  # draft: an approved reply becomes a Gmail draft and you press Send yourself.
+  # send:  an approved reply is sent immediately. Either way, nothing happens without approval.
+  reply_mode: draft
+  calendar_id: primary

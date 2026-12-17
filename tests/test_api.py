@@ -218,6 +218,8 @@ class TestPersonalMode:
         token = "s3cret-" + "x" * 30
         monkeypatch.setenv("HUNT_API_TOKEN", token)
         monkeypatch.setenv("HUNT_PERSONAL_LLM", "baseline")
+        monkeypatch.setenv("HUNT_MODE", "personal")
+        monkeypatch.setenv("HUNT_BACKEND", "mock")  # no Google account in tests
         rt = _runtime(tmp_path, mode=Mode.PERSONAL)
         Base.metadata.create_all(make_engine(rt.db_url))  # personal DB is migrated separately
         with TestClient(create_app(rt)) as c:

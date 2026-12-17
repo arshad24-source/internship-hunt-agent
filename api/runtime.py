@@ -15,7 +15,6 @@ import os
 import threading
 from contextlib import ExitStack
 from dataclasses import dataclass, field
-from enum import StrEnum
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -23,6 +22,12 @@ from dotenv import load_dotenv
 from agent.baseline import baseline_llm
 from agent.config import REPO_ROOT, Settings, get_settings
 from agent.llm import LLMClient, LLMRouter
+from agent.mode import (  # noqa: F401  (re-exported for callers and tests)
+    DemoIsolationError,
+    Mode,
+    current_mode,
+    require_personal_mode,
+)
 from agent.services import App, open_app
 from agent.spend import SpendCappedLLM, SpendLedger
 from db.models import Base
@@ -30,30 +35,6 @@ from db.session import database_url, make_engine
 from mcp_server.backends import MockCalendar, MockGmail, seed_mock_inbox
 
 DEFAULT_DEMO_DB = REPO_ROOT / "data" / "demo" / "demo.db"
-
-
-class Mode(StrEnum):
-    DEMO = "demo"
-    PERSONAL = "personal"
-
-
-class DemoIsolationError(RuntimeError):
-    """Demo mode tried to touch a personal resource."""
-
-
-def current_mode() -> Mode:
-    load_dotenv()
-    raw = os.getenv("HUNT_MODE", "demo").strip().lower()
-    try:
-        return Mode(raw)
-    except ValueError:
-        raise SystemExit(f"HUNT_MODE must be 'demo' or 'personal', not {raw!r}") from None
-
-
-def require_personal_mode(resource: str) -> None:
-    """Call before touching any real account, credential or personal database."""
-    if current_mode() is not Mode.PERSONAL:
-        raise DemoIsolationError(f"{resource} is not available in demo mode")
 
 
 def demo_database_url() -> str:

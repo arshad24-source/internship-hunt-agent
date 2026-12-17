@@ -166,3 +166,29 @@ Langfuse's exporter picked these up, adding Anthropic organization/workspace/req
 second copy of each call's cost, which doubles cost totals. It had no message content in the first
 live run, but it bypassed the `TRACE_FIELDS` allowlist. `LangfuseTracer` now passes
 `should_export_span` so only spans from the `langfuse-sdk` scope are exported (verified live).
+
+## 2026-12-17 — Phase 5: real Google in personal mode
+- **Backends:** `mcp_server/google_backends.py` implements the existing Gmail/Calendar
+  Protocols, so the graph, approvals and executor didn't change. Personal mode picks them
+  automatically (`HUNT_BACKEND=mock` opts out). Their constructors and the token loader call
+  `require_personal_mode()`, so demo mode can't build them or read the token.
+- **Replies default to Gmail drafts** (`personal.reply_mode: draft`). The owner presses Send. Real
+  sending is one setting away, and it still needs approval. Outgoing mail to recruiters is the one
+  irreversible action, so drafts are the safer default until the agent has earned trust.
+- **Idempotency:** Gmail doesn't de-duplicate on Message-ID, so before creating a draft or sending
+  (and when reconciling) we search `rfc822msgid:` for the deterministic Message-ID. Calendar uses
+  deterministic event ids, and a 409 on a duplicate counts as success. On writes, 5xx and network
+  errors are treated as *uncertain* (reconcile first) and 429 as transient.
+- **Threading:** the reply payload keeps only the Gmail id of the original email. The backend
+  looks up its threadId, Message-ID and References at send time, so the approved payload stays
+  small and hash-bound.
+- **Auth:** OAuth Desktop-app flow with the four minimum scopes. The client file and refresh token
+  live in `data/private/` (gitignored). Each load checks the account against
+  `HUNT_ALLOWED_GOOGLE_ACCOUNTS`, and the app stays in Google's Testing status (test-user
+  allowlist on Google's side). `google.oauth2`, `google_auth_oauthlib` and
+  `google-api-python-client` are Google's official libraries.
+- **Reading:** query `in:inbox newer_than:14d -category:promotions -category:social`, at most 20
+  per sync, text/plain preferred, HTML converted with the stdlib parser, attachments never read,
+  bodies truncated to 8000 chars. The agent never changes labels or read state.
+- **Known limitation:** replies go to the `From` address. A `Reply-To` header is ignored for now,
+  which matters for no-reply senders; draft mode lets the owner fix this before sending.

@@ -113,6 +113,16 @@ class DemoConfig(_Strict):
     sync_batch: int = Field(ge=1, le=50)
 
 
+class PersonalConfig(_Strict):
+    """Personal mode (real Google account). Owner-only; never deployed publicly."""
+
+    gmail_query: str = Field(min_length=1)
+    max_emails_per_sync: int = Field(ge=1, le=200)
+    max_body_chars: int = Field(ge=500, le=50_000)
+    reply_mode: Literal["draft", "send"]
+    calendar_id: str = Field(min_length=1)
+
+
 class Settings(_Strict):
     candidate: CandidateConfig
     labels: list[Label]
@@ -125,6 +135,7 @@ class Settings(_Strict):
     calendar: CalendarConfig
     executor: ExecutorConfig
     demo: DemoConfig
+    personal: PersonalConfig
 
     @model_validator(mode="after")
     def _every_node_model_is_priced(self) -> Settings:

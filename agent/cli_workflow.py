@@ -167,7 +167,40 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_google_login(args: argparse.Namespace) -> int:
+    from agent.mode import DemoIsolationError
+    from mcp_server.google_auth import GoogleAuthError, login
+
+    try:
+        address = login()
+    except (GoogleAuthError, DemoIsolationError) as e:
+        raise SystemExit(f"Google sign-in failed: {e}") from None
+    print(f"connected to Google as {address}. Token saved in data/private/ (gitignored).")
+    return 0
+
+
+def cmd_google_status(args: argparse.Namespace) -> int:
+    from agent.config import get_settings
+    from agent.mode import DemoIsolationError
+    from mcp_server.google_auth import GoogleAuthError, load_credentials
+
+    try:
+        _, address = load_credentials()
+    except (GoogleAuthError, DemoIsolationError) as e:
+        print(f"not connected: {e}")
+        return 1
+    cfg = get_settings().personal
+    print(f"connected as {address}\n  reads:  {cfg.gmail_query} (max {cfg.max_emails_per_sync}"
+          f" per sync)\n  replies: {cfg.reply_mode} mode\n  calendar: {cfg.calendar_id}")
+    return 0
+
+
 def register(sub) -> None:
+    sub.add_parser("google-login", help="personal mode: connect your Google account"
+                   ).set_defaults(func=cmd_google_login)  # fmt: skip
+    sub.add_parser("google-status", help="personal mode: show the connected Google account"
+                   ).set_defaults(func=cmd_google_status)  # fmt: skip
+
     p = sub.add_parser("seed-inbox", help="load synthetic emails into the mock Gmail inbox")
     p.add_argument("--input", type=Path, default=DEFAULT_OUT)
     p.add_argument("--limit", type=int, default=20)

@@ -7,9 +7,10 @@ email or touches a calendar without a human approval recorded in the database.**
 **Live demo:** https://internship-hunt-demo.onrender.com: a fake inbox, so click "Process new
 emails" and then approve or reject in the queue. On the free tier the first load can take ~1 minute.
 
-> Status: Phases 1–4 done: synthetic data, LangGraph workflow with approval interrupt, Postgres
+> Status: Phases 1–5 done: synthetic data, LangGraph workflow with approval interrupt, Postgres
 > tracker and audit log, MCP server with mocked Gmail and Calendar, eval harness, Langfuse tracing,
-> FastAPI + React approval UI, and a Docker image for the public demo. Phase 5 (real Gmail) is next.
+> FastAPI + React approval UI, a Docker image for the public demo, and personal mode with real
+> Gmail and Google Calendar.
 
 ## Workflow
 
@@ -73,6 +74,30 @@ mailbox and calendar. It can't reach Google, it refuses to share the personal da
 rate-limits writes, and it caps LLM spend per day. These rules are enforced in
 [api/runtime.py](api/runtime.py), not the UI. All visitors share one demo inbox, and "Reset demo"
 restores it. **Personal mode** needs `HUNT_API_TOKEN`.
+
+## Personal mode (your real Gmail + Calendar, local only)
+
+1. In Google Cloud console:
+   - Create a project and enable the **Gmail API** and **Google Calendar API**.
+   - Set up the OAuth consent screen: External, status **Testing**, and add yourself as a test
+     user.
+   - Create an **OAuth client ID (Desktop app)** and save the JSON as
+     `data/private/google_client_secret.json`.
+2. In `.env`: set `HUNT_MODE=personal`, `HUNT_ALLOWED_GOOGLE_ACCOUNTS=<your address>`, and a
+   long random `HUNT_API_TOKEN`.
+3. Connect, then run the workflow:
+
+```bash
+uv run python -m agent google-login     # browser sign-in; refuses non-allowlisted accounts
+uv run python -m agent google-status
+uv run python -m agent sync --limit 5   # reads recent inbox mail; proposes, never acts
+uv run python -m agent queue            # review, then approve / edit / reject
+```
+
+Scopes are the minimum: `gmail.readonly`, `gmail.compose`, `gmail.send`, `calendar.events`. The
+agent never deletes, archives or labels mail. Approved replies become **Gmail drafts** by
+default (`personal.reply_mode` in [config/settings.yaml](config/settings.yaml)). Calendar events
+are tagged so the agent only ever lists its own.
 
 ## Evals
 
