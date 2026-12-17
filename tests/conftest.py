@@ -16,6 +16,15 @@ from agent.config import Settings, get_settings
 from agent.schemas import EmailRecord
 
 
+@pytest.fixture(autouse=True)
+def _no_tracing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never export traces, even if a developer's .env has Langfuse keys."""
+    from agent.tracing import get_tracer
+
+    monkeypatch.setenv("HUNT_TRACING", "off")
+    get_tracer.cache_clear()
+
+
 @pytest.fixture
 def settings() -> Settings:
     return get_settings()

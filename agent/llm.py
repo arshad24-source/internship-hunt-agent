@@ -2,7 +2,7 @@
 
 Nodes call `LLMClient.structured(node, schema, prompt)` and get back a validated Pydantic object
 plus an `LLMUsage` record. The usage record holds no prompt or email content, so it's safe to
-log or trace (Phase 3 sends it to Langfuse).
+log or trace. `LLMRouter` sends a sanitised copy of it to Langfuse (see agent/tracing.py).
 
 Which provider and model runs is decided by `config/settings.yaml` (`nodes.<node>.model` as
 "<provider>:<model>"). Adding a provider means adding a `ProviderAdapter` to `PROVIDERS`.
@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from agent.config import LLMConfig, ModelPricing, NodeLLMConfig, NodeName, Settings
 from agent.prompt_loader import RenderedPrompt
+from agent.tracing import Tracer, get_tracer
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -169,10 +170,14 @@ class LLMRouter:
     """Routes each node's call to the provider named in settings, and records usage."""
 
     def __init__(
-        self, settings: Settings, adapters: dict[str, ProviderAdapter] | None = None
+        self,
+        settings: Settings,
+        adapters: dict[str, ProviderAdapter] | None = None,
+        tracer: Tracer | None = None,
     ) -> None:
         self._settings = settings
         self._adapters: dict[str, ProviderAdapter] = dict(adapters or {})
+        self.tracer: Tracer = tracer if tracer is not None else get_tracer()
 
     def _adapter(self, provider: str) -> ProviderAdapter:
         if provider not in self._adapters:
@@ -184,7 +189,23 @@ class LLMRouter:
     def structured(
         self, node: NodeName, schema: type[T], prompt: RenderedPrompt
     ) -> tuple[T, LLMUsage]:
+        """Every call is traced, including failures (with the error class name only)."""
         cfg = self._settings.nodes.get(node)
+        span = self.tracer.llm_call(node, cfg.model)
+        try:
+            parsed, usage = self._structured(node, cfg, schema, prompt)
+        except LLMError as e:
+            span.end(e.usage, e)
+            raise
+        except Exception as e:
+            span.end(None, e)
+            raise
+        span.end(usage)
+        return parsed, usage
+
+    def _structured(
+        self, node: NodeName, cfg: NodeLLMConfig, schema: type[T], prompt: RenderedPrompt
+    ) -> tuple[T, LLMUsage]:
         adapter = self._adapter(cfg.provider)
         start = time.perf_counter()
         try:

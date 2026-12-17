@@ -1,0 +1,16 @@
+{
+  "keyword-baseline@synthetic_hard_v1": {
+    "classification.accuracy": 0.1,
+    "extraction.company": 0.1042,
+    "extraction.deadline": 0.7083,
+    "extraction.interview_datetime": 0.7396,
+    "extraction.role": 0.2083
+  },
+  "keyword-baseline@synthetic_v1": {
+    "classification.accuracy": 1.0,
+    "extraction.company": 1.0,
+    "extraction.deadline": 1.0,
+    "extraction.interview_datetime": 1.0,
+    "extraction.role": 1.0
+  }
+}

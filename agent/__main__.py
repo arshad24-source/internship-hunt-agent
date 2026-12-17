@@ -28,6 +28,7 @@ from agent.report import (
 )
 from agent.schemas import EmailRecord
 from agent.state import initial_state
+from agent.tracing import get_tracer
 
 DEFAULT_OUT_DIR = REPO_ROOT / "runs"
 
@@ -62,13 +63,15 @@ def run_pipeline(emails: list[EmailRecord], llm: LLMClient, out_path: Path,
     with out_path.open("w", encoding="utf-8", newline="\n") as out:
         for email in emails:
             start = time.perf_counter()
-            state = graph.invoke(initial_state(email))
+            with get_tracer().email(email.id):
+                state = graph.invoke(initial_state(email))
             result = to_result(state, (time.perf_counter() - start) * 1000)
             results.append(result)
             out.write(result.model_dump_json() + "\n")
             out.flush()  # keep partial results if a long real run is interrupted
             if echo:
                 print(table_row(result), flush=True)
+    get_tracer().flush()
     return results
 
 

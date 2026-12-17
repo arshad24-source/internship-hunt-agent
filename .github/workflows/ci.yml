@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      HUNT_TRACING: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+      # Offline eval gate: deterministic parts (prompts rendering, normalize, routing) must not
+      # regress against evals/results/baseline.json.
+      - run: uv run python evals/run_evals.py --baseline --no-write --check-baseline
+      - run: >
+          uv run python evals/run_evals.py --baseline --no-write --check-baseline
+          --dataset evals/datasets/synthetic_v1.jsonl
+
+  live-eval-subset:
+    # Small real-model eval. Runs only when the repo has an ANTHROPIC_API_KEY secret.
+    # First time: run locally with --update-baseline and commit evals/results/baseline.json.
+    runs-on: ubuntu-latest
+    needs: test
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      HUNT_TRACING: "off"
+    steps:
+      - uses: actions/checkout@v4
+        if: env.ANTHROPIC_API_KEY != ''
+      - uses: astral-sh/setup-uv@v6
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          python-version: "3.12"
+      - if: env.ANTHROPIC_API_KEY != ''
+        run: uv sync --locked
+      - if: env.ANTHROPIC_API_KEY != ''
+        run: >
+          uv run python evals/run_evals.py --model anthropic:claude-haiku-5-5
+          --limit 30 --no-write --max-cost-usd 0.50
+          --check-baseline --max-drop 0.05

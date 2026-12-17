@@ -1,37 +1,94 @@
 # Internship Hunt Agent
 
 A personal agentic workflow that reads job-related emails, classifies them, extracts key details,
-updates an application tracker, and drafts replies. It never sends anything without human approval.
+updates an application tracker, drafts replies and proposes calendar events. **It never sends
+email or touches a calendar without a human approval recorded in the database.**
 
-> Status: **Phase 1 complete**: synthetic data + CLI pipeline. No Gmail access, no sending.
+> Status: Phases 1–3 done: synthetic data, LangGraph workflow with approval interrupt, Postgres
+> tracker and audit log, MCP server with mocked Gmail and Calendar, eval harness, and Langfuse
+> tracing.
 
-## Pipeline (Phase 1)
+## Workflow
 
 ```
-classify (LLM) --job email--> extract (LLM) --> normalize (code) --> draft (LLM) --> report
-     \--other / scam / failure--> report       \--failure--> report
+fetch_new_emails (dedup by Gmail id, unique constraint)
+  -> classify   (LLM, structured: label + confidence + scam flag)
+  -> extract    (LLM, structured: company, role, verbatim date/link spans)
+  -> normalize  (code: date parsing, timezone ambiguity, link verification)
+  -> plan       (LLM picks tools; code drops any tool the label doesn't allow)
+  -> draft      (LLM, only if the plan chose draft_reply)
+  -> persist    (code: tracker state machine, propose actions bound to a payload hash)
+  -> approval   (interrupt(): waits for human approve / edit / reject in the DB)
+  -> execute    (only approved actions; re-verifies hash + version; idempotency keys)
+  -> audit_log
 ```
 
-- **classify**: label + confidence + scam signal. Code sends low confidence and suspected scams to review.
-- **extract**: company, role, and date text copied verbatim. The LLM never computes dates.
-- **normalize**: deterministic date parsing (timezone-ambiguity detection, day-first dates,
-  date-only deadlines become end of day). Only keeps links that really appear in the email.
-- **draft**: reply proposal built from code-verified facts. It goes to review if it mentions any
-  address or link not in the original email. No drafts for rejections or scams.
+- Low-confidence results, suspected scams, timezone-ambiguous times and blocked tracker transitions
+  are flagged **needs review**. Nothing is guessed silently.
+- Tracker status changes follow a fixed state machine in [db/tracker.py](db/tracker.py)
+  (for example a rejection can't move back to `applied`).
+- Approvals are bound to `sha256(type, version, payload)`. Editing an action bumps its version and
+  needs fresh approval, and replaying an executed action is refused.
+- Email text is untrusted data: it sits inside delimiters in prompts, outputs are
+  schema-constrained, and tool permissions are enforced in code.
 
-## Quick start
+## Quick start (offline, no keys)
 
 ```bash
 uv sync
-uv run pytest                                        # 216 tests, fully offline
-uv run python evals/generate.py --seed 42 --n 300    # regenerate the synthetic dataset
+uv run pytest                                         # full suite, offline (SQLite + fake LLM)
 uv run python -m agent run --input evals/datasets/synthetic_v1.jsonl --limit 10 --fake-llm
+uv run python evals/run_evals.py --baseline           # eval the keyword baseline
 ```
 
-`--fake-llm` uses a keyword/regex baseline ([agent/baseline.py](agent/baseline.py)) instead of a
-model. To use Claude, add credentials (`ant auth login`, or `ANTHROPIC_API_KEY` in `.env`, see
-[.env.example](.env.example)) and drop `--fake-llm`. Results go to `runs/<timestamp>_<mode>.jsonl`
-plus a `.summary.json` with cost, tokens and p50/p95 latency. Run files never contain email bodies.
+## Approval workflow (Postgres)
 
-Models, effort, thresholds and prices live in [config/settings.yaml](config/settings.yaml).
+```bash
+docker compose up -d db
+uv run alembic upgrade head
+uv run python -m agent seed-inbox --limit 12          # seed the mock Gmail inbox (synthetic)
+uv run python -m agent sync --fake-llm                # process new emails; pauses for approval
+uv run python -m agent queue                          # pending actions with their payload hash
+uv run python -m agent approve <id> --hash <prefix> --by you
+uv run python -m agent tracker                        # application tracker
+uv run python -m agent audit                          # audit log
+uv run python -m mcp_server                           # MCP tool server (stdio)
+```
+
+## Evals
+
+```bash
+uv run python evals/run_evals.py --baseline                          # regex baseline
+uv run python evals/run_evals.py --model anthropic:claude-haiku-5-5  # cheap
+uv run python evals/run_evals.py --model anthropic:claude-sonnet-5-5 # strong
+uv run python evals/run_evals.py --compare evals/results/*.json      # comparison table
+```
+
+Two synthetic datasets, both generated with a fixed seed and fully fictional:
+`synthetic_v1` (300 emails, template-shaped, used as a regression set) and `synthetic_hard_v1`
+(120 paraphrased emails with keyword traps, used for model comparison).
+Metrics: classification accuracy and confusion matrix, per-field extraction accuracy,
+review-routing precision/recall, draft acceptance rate (from production audit data),
+cost per email, and p50/p95 latency. CI fails if accuracy drops more than 2 points from
+[evals/results/baseline.json](evals/results/baseline.json).
+
+| run | dataset | n | label acc | company | role | deadline | interview dt | review P | review R | $/email |
+|---|---|---|---|---|---|---|---|---|---|---|
+| keyword-baseline | synthetic_hard_v1 | 120 | 10.0% | 10.4% | 20.8% | 70.8% | 74.0% | 0.0% | 0.0% | 0 |
+| keyword-baseline | synthetic_v1 | 300 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 0 |
+
+_Model rows are added once the live runs are done (they need an Anthropic API key)._
+
+## Tracing
+
+Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in `.env` to trace every LLM call in Langfuse.
+Traces carry only node, model, tokens, cost, latency and prompt version, grouped per email by a
+hashed id. Prompts, email text and drafts are never sent ([agent/tracing.py](agent/tracing.py)).
+
+## Credentials
+
+Real model runs: `ant auth login` (browser sign-in) or `ANTHROPIC_API_KEY` in `.env`.
+See [.env.example](.env.example). Models, effort, thresholds and prices live in
+[config/settings.yaml](config/settings.yaml).
+
 See [CLAUDE.md](CLAUDE.md) for the full design and [DECISIONS.md](DECISIONS.md) for design choices.

@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 from agent import approvals
 from agent.state import initial_state
+from agent.tracing import get_tracer
 from agent.workflow import Services
 from db.audit import audit
 from db.models import ProcessedEmail
@@ -57,7 +58,8 @@ def sync_inbox(
         report.picked_up.append(message_id)
         try:
             email = gmail.get_message(message_id)
-            result = graph.invoke(initial_state(email), thread_config(message_id))
+            with get_tracer().email(message_id):
+                result = graph.invoke(initial_state(email), thread_config(message_id))
         except Exception as e:  # record and continue with the next email
             with svc.session_factory() as s, s.begin():
                 row = s.query(ProcessedEmail).filter_by(gmail_message_id=message_id).one()
@@ -68,6 +70,7 @@ def sync_inbox(
             continue
         if result.get("__interrupt__"):
             report.awaiting_approval.append(message_id)
+    get_tracer().flush()
     return report
 
 

@@ -108,3 +108,32 @@ since the mock implementations are small); tracker logic lives in `db/tracker.py
 Models avoid Postgres-only types so the test suite runs offline on SQLite with the in-memory
 checkpointer. Commands that pause and resume graphs across processes (`sync`, `approve`, `reject`,
 `resume`) require Postgres. A Postgres migration test runs when `TEST_POSTGRES_URL` is set.
+
+## 2026-12-17 — Phase 3: a separate *hard* eval split
+The keyword baseline scores 100% on `synthetic_v1`, so that set can't tell models apart. Added
+`synthetic_hard_v1` (seed 7, n=120, `evals/generate_hard.py`). Its emails are paraphrased so they
+avoid the stock phrases, and it adds keyword traps: newsletters about assessments, promo "offers",
+mock-interview notices, reply chains whose quoted history has a different status, conditional
+"if shortlisted" steps, and scams without the obvious scam words. The baseline gets 10% label
+accuracy on it. Every gold date is re-parsed by the real normalizer at generation time, so a
+perfect extractor can always reach 100%. `synthetic_v1` stays as a regression set.
+
+## 2026-12-17 — Phase 3: tracing via an allowlist, not a denylist
+`agent/tracing.py` sends only the fields in `TRACE_FIELDS` (node, model, tokens, cost, latency,
+prompt version, stop reason, fallback flag), plus the exception class name on failure. Input and
+output are never passed to Langfuse, and a `mask` hook drops them anyway. Emails are grouped into
+one trace per email using a truncated sha256 of the message id. Tracing is off unless both
+Langfuse keys are set, and tests force it off (`HUNT_TRACING=off`).
+Dependency: `langfuse` (official SDK, OTel-based). It's needed to export traces; there's no
+lighter path that keeps cost and usage tracking in the Langfuse UI.
+
+## 2026-12-17 — Phase 3: eval metric definitions
+- Extraction accuracy is end to end: a misclassified job email counts as wrong for each field it
+  lost. Both-empty counts as correct. Companies are compared after `normalize_key` (drops
+  Pte/Ltd/Inc); roles are compared case- and whitespace-insensitively; datetimes as instants.
+- Routing: positive = gold `expect_needs_review`; prediction = pipeline `needs_review`.
+- Draft acceptance comes from production data, not the dataset: among decided `send_email`
+  actions, the share executed at version 1 (sent without edits). Read with `--acceptance-db`.
+- CI gate: `evals/results/baseline.json` keyed by `<run>@<dataset>[:limit]`. CI fails if any gated
+  metric drops by more than `--max-drop` (default 0.02). The offline baseline gate always runs; a
+  30-email live Haiku subset runs only when the repo has an `ANTHROPIC_API_KEY` secret.
