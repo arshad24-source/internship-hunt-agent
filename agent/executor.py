@@ -74,6 +74,9 @@ class Executor:
                 end=datetime.fromisoformat(p["end"]), description=p.get("description"),
                 link=p.get("link"), idempotency_key=key,
             )  # fmt: skip
+        if action.type == "review_email":
+            return "reviewed"  # a recorded human check; nothing external happens
+
         if action.type == "update_tracker":
 
             def dt(v):

@@ -23,7 +23,7 @@ export type EmailRow = {
   review_reasons: string[];
 };
 
-export type ActionType = "send_email" | "create_event" | "update_tracker";
+export type ActionType = "send_email" | "create_event" | "update_tracker" | "review_email";
 
 export type Action = {
   id: number;

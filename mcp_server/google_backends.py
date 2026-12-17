@@ -158,20 +158,25 @@ class GoogleGmail:
     def _messages(self) -> Any:
         return self._svc.users().messages()
 
+    # Upper bound on how many ids one listing returns. The per-sync cap on *new* emails
+    # (personal.max_emails_per_sync) is applied by the sync loop after de-duplication, so later
+    # syncs keep working through older mail instead of re-listing the same newest page.
+    MAX_LISTED = 500
+
     def list_message_ids(self) -> list[str]:
-        """Matching messages, oldest first (so tracker history is applied in order)."""
+        """All messages matching the query (up to MAX_LISTED), oldest first."""
         ids: list[str] = []
         token = None
-        while len(ids) < self._cfg.max_emails_per_sync:
+        while len(ids) < self.MAX_LISTED:
             page = _execute(self._messages().list(
                 userId="me", q=self._cfg.gmail_query, pageToken=token,
-                maxResults=min(100, self._cfg.max_emails_per_sync - len(ids)),
+                maxResults=min(100, self.MAX_LISTED - len(ids)),
             ), side_effect=False)  # fmt: skip
             ids += [m["id"] for m in page.get("messages", [])]
             token = page.get("nextPageToken")
             if not token:
                 break
-        return list(reversed(ids[: self._cfg.max_emails_per_sync]))
+        return list(reversed(ids[: self.MAX_LISTED]))
 
     def get_message(self, message_id: str) -> EmailRecord:
         msg = _execute(self._messages().get(userId="me", id=message_id, format="full"),

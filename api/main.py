@@ -242,7 +242,8 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
     def sync() -> dict:
         r = rt()
         assert r.app is not None
-        batch = r.settings.demo.sync_batch if r.mode is Mode.DEMO else None
+        batch = (r.settings.demo.sync_batch if r.mode is Mode.DEMO
+                 else r.settings.personal.max_emails_per_sync)  # fmt: skip
         with r.lock:
             report = sync_inbox(r.app.services, r.app.gmail, r.app.graph, limit=batch)
         return asdict(report)

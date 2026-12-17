@@ -13,6 +13,7 @@ export const ACTION_NAMES: Record<string, string> = {
   send_email: "Send reply",
   create_event: "Calendar event",
   update_tracker: "Tracker update",
+  review_email: "Review needed",
 };
 
 export const REASON_NAMES: Record<string, string> = {

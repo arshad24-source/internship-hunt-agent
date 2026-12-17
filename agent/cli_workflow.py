@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from agent import approvals
 from agent.inbox import decide_and_resume, resume, sync_inbox
-from agent.services import open_app
+from agent.services import open_app, use_google_backends
 from db.models import Action, Application, AuditLog, ProcessedEmail
 from db.session import as_aware, database_url
 from evals.generate import DEFAULT_OUT
@@ -43,7 +43,10 @@ def cmd_seed_inbox(args: argparse.Namespace) -> int:
 def cmd_sync(args: argparse.Namespace) -> int:
     _require_postgres()
     with open_app(fake_llm=args.fake_llm) as app:
-        report = sync_inbox(app.services, app.gmail, app.graph, limit=args.limit)
+        limit = args.limit
+        if limit is None and use_google_backends():
+            limit = app.services.settings.personal.max_emails_per_sync  # cap on *new* emails
+        report = sync_inbox(app.services, app.gmail, app.graph, limit=limit)
     print(f"processed {len(report.picked_up)} new email(s); {report.skipped_duplicates} already "
           f"processed; {len(report.awaiting_approval)} awaiting approval; "
           f"{len(report.failed)} failed")  # fmt: skip

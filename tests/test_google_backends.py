@@ -216,13 +216,47 @@ class TestParsing:
     def test_html_to_text_strips_scripts(self) -> None:
         assert html_to_text("<script>evil()</script><p>ok</p>") == "ok"
 
-    def test_list_is_capped_and_oldest_first(self, personal, g, settings) -> None:
+    def test_list_returns_all_matches_oldest_first(self, personal, g, settings) -> None:
+        """The per-sync cap applies to *new* emails in the sync loop, not to the listing;
+        otherwise every sync re-lists the same newest page and never reaches older mail."""
         for i in range(30):
             g.inbox[f"m{i}"] = ORIGINAL
         ids = _gmail(g, settings).list_message_ids()
-        assert len(ids) == settings.personal.max_emails_per_sync
+        assert len(ids) == 31  # g1 + 30, more than max_emails_per_sync
+        assert ids[0] == "m29" and ids[-1] == "g1"  # API lists newest first; we reverse
         list_call = next(kw for name, kw in g.calls if name == "messages.list")
         assert list_call["q"] == settings.personal.gmail_query
+
+
+def test_sync_cap_counts_new_emails_only(monkeypatch) -> None:
+    """Second sync must move on to older emails instead of re-skipping the first batch."""
+    import agent.inbox as inbox
+
+    claimed: set[str] = set()
+
+    def claim(_svc, mid: str) -> bool:
+        if mid in claimed:
+            return False
+        claimed.add(mid)
+        return True
+
+    class Gmail:
+        def list_message_ids(self) -> list[str]:
+            return [f"e{i}" for i in range(30)]
+
+        def get_message(self, mid: str) -> None:
+            return None
+
+    class Graph:
+        def invoke(self, *a, **k) -> dict:
+            return {}
+
+    monkeypatch.setattr(inbox, "_claim", claim)
+    monkeypatch.setattr(inbox, "initial_state", lambda email: {})
+    r1 = inbox.sync_inbox(object(), Gmail(), Graph(), limit=20)
+    r2 = inbox.sync_inbox(object(), Gmail(), Graph(), limit=20)
+    assert len(r1.picked_up) == 20
+    assert len(r2.picked_up) == 10 and r2.skipped_duplicates == 20
 
 
 class TestReplies:

@@ -160,8 +160,24 @@ def persist_node(state: PipelineState, svc: Services) -> dict:
                 )  # fmt: skip
                 action_ids += [act.id] if act else []
 
-        row = s.query(ProcessedEmail).filter_by(gmail_message_id=email.id).one()
         all_reasons = list(dict.fromkeys([*state.get("review_reasons", []), *reasons]))
+        if (needs_review or reasons) and not action_ids:
+            # Flagged but nothing to approve (e.g. a low-confidence "other", a suspected scam):
+            # still put it in front of a human instead of letting it disappear silently.
+            act = approvals.propose(
+                s, action_type="review_email", gmail_message_id=email.id,
+                dedup_key=f"review_email:{email.id}",
+                payload=approvals.ReviewEmailPayload(
+                    label=c.label.value if c else None,
+                    confidence=round(c.confidence, 2) if c else None,
+                    reasons=[r.value for r in all_reasons]),
+                needs_review=True,
+                review_note="The agent wasn't sure about this email. Check it in your inbox; "
+                "approving records that you reviewed it.",
+            )  # fmt: skip
+            action_ids += [act.id] if act else []
+
+        row = s.query(ProcessedEmail).filter_by(gmail_message_id=email.id).one()
         row.label = c.label.value if c else None
         row.confidence = c.confidence if c else None
         row.company = x.company if x else None

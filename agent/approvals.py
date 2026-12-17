@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from db.audit import audit
 from db.models import Action, Approval
 
-ActionType = Literal["send_email", "create_event", "update_tracker"]
+ActionType = Literal["send_email", "create_event", "update_tracker", "review_email"]
 
 
 class _Payload(BaseModel):
@@ -50,10 +50,20 @@ class UpdateTrackerPayload(_Payload):
     interview_at: AwareDatetime | None = None
 
 
+class ReviewEmailPayload(_Payload):
+    """A flagged email that produced no other action. Approving records a human check; it has
+    no external side effect."""
+
+    label: str | None = None
+    confidence: float | None = None
+    reasons: list[str] = Field(default_factory=list)
+
+
 PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "send_email": SendEmailPayload,
     "create_event": CreateEventPayload,
     "update_tracker": UpdateTrackerPayload,
+    "review_email": ReviewEmailPayload,
 }
 
 

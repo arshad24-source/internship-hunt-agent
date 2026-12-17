@@ -174,14 +174,39 @@ class TestInjectionAndPermissions:
         for a in actions(env):
             assert "data-harvest" not in str(a.payload)
 
-    def test_scam_creates_no_actions_and_is_flagged(self, make_env) -> None:
+    def test_scam_is_queued_for_review_with_no_side_effects(self, make_env) -> None:
         env = make_env()
         seed_mock_inbox(env.sf, pick(Label.OTHER, EdgeCase.LOOKALIKE_SPAM))
         sync_inbox(env.svc, env.gmail, env.graph)
-        assert actions(env) == []
+        [a] = actions(env)  # only a review item: no reply, event or tracker change
+        assert a.type == "review_email" and a.needs_review
+        assert "suspected_scam" in a.payload["reasons"]
         with env.sf() as s:
             row = s.scalar(select(ProcessedEmail))
             assert row.needs_review and "suspected_scam" in row.review_reasons
+        approve_all(env)
+        assert env.gmail.sent_count() == 0 and env.calendar.list_events() == []
+        assert actions(env)[0].status == "executed"
+
+    def test_low_confidence_other_reaches_the_queue(self, make_env) -> None:
+        """CLAUDE.md: low-confidence classifications go to the queue, never silently skipped."""
+        llm = FakeLLM({
+            "classify": lambda p: {"label": "other", "confidence": 0.5, "suspected_scam": False,
+                                   "rationale": "Unsure."},
+            "extract": baseline.extract, "draft": baseline.draft, "plan": baseline.plan,
+        })  # fmt: skip
+        env = make_env(llm=llm)
+        seed_mock_inbox(env.sf, pick(Label.INTERVIEW))
+        sync_inbox(env.svc, env.gmail, env.graph)
+        [a] = actions(env)
+        assert a.type == "review_email" and "low_confidence" in a.payload["reasons"]
+
+    def test_confident_other_creates_nothing(self, make_env) -> None:
+        env = make_env()
+        others = [r for r in pick(Label.OTHER, n=10) if not r.gold.expect_needs_review][:2]
+        seed_mock_inbox(env.sf, others)
+        sync_inbox(env.svc, env.gmail, env.graph)
+        assert actions(env) == []
 
     def test_clarification_request_flags_review(self, make_env) -> None:
         llm = FakeLLM({
@@ -197,12 +222,14 @@ class TestInjectionAndPermissions:
 
 
 class TestFailures:
-    def test_llm_outage_routes_to_review_without_actions(self, make_env) -> None:
+    def test_llm_outage_routes_to_review_without_side_effects(self, make_env) -> None:
         down = FakeLLM({"classify": lambda p: LLMCallError("APIConnectionError", "classify")})
         env = make_env(llm=down)
         seed_mock_inbox(env.sf, RECORDS[:3])
         report = sync_inbox(env.svc, env.gmail, env.graph)
-        assert report.failed == [] and actions(env) == []
+        assert report.failed == []
+        # Each email lands in the queue as a review item, never as a guessed action.
+        assert [a.type for a in actions(env)] == ["review_email"] * 3
         with env.sf() as s:
             rows = list(s.scalars(select(ProcessedEmail)))
             assert all(r.needs_review and "llm_failed" in r.review_reasons for r in rows)

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, type Action, type EmailDetail } from "../api";
-import { ACTION_NAMES, Empty, ErrorNote, fmtDate, LabelPill, Pill, useLoad } from "../ui";
+import { ACTION_NAMES, Empty, ErrorNote, fmtDate, LabelPill, Pill, REASON_NAMES, useLoad } from "../ui";
 
 type Props = { version: number; onChanged: (msg: string) => void; onSync: () => void };
 
@@ -152,9 +152,9 @@ function ActionCard({ action, onChanged }: { action: Action; onChanged: (m: stri
               disabled={busy}
               onClick={() => run(() => api.approve(action.id, action.payload_hash), `Approved #${action.id}`)}
             >
-              Approve
+              {action.type === "review_email" ? "Mark reviewed" : "Approve"}
             </button>
-            {action.type !== "update_tracker" && (
+            {(action.type === "send_email" || action.type === "create_event") && (
               <button className="btn" disabled={busy} onClick={() => setEditing(true)}>
                 Edit
               </button>
@@ -200,6 +200,17 @@ function PayloadView({ type, payload: p }: { type: string; payload: Record<strin
         <Field k="Ends" v={fmtDate(p.end as string)} />
         {p.link ? <Field k="Link" v={p.link} /> : null}
         {p.description ? <Field k="Notes" v={p.description} /> : null}
+      </div>
+    );
+  }
+  if (type === "review_email") {
+    const reasons = (p.reasons as string[] | undefined) ?? [];
+    return (
+      <div className="payload">
+        <Field k="Agent's guess" v={p.label} />
+        <Field k="Confidence" v={typeof p.confidence === "number" ? p.confidence.toFixed(2) : null} />
+        <Field k="Why flagged" v={reasons.map((r) => REASON_NAMES[r] ?? r).join(", ")} />
+        <p className="muted small">Nothing is sent or created. Approving only records that you checked it.</p>
       </div>
     );
   }
