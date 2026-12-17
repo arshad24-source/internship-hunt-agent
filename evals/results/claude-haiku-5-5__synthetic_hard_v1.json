@@ -1,0 +1,157 @@
+{
+  "name": "claude-haiku-5-5",
+  "model": "anthropic:claude-haiku-5-5",
+  "dataset": "synthetic_hard_v1",
+  "limit": null,
+  "timestamp": "2026-12-17T06:19:41+00:00",
+  "git_sha": "b48867b",
+  "prompt_versions": [
+    "classify:v1",
+    "draft:v1",
+    "extract:v1"
+  ],
+  "metrics": {
+    "n": 120,
+    "classification": {
+      "accuracy": 1.0,
+      "per_class": {
+        "applied": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 25
+        },
+        "online_assessment": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 20
+        },
+        "interview": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 25
+        },
+        "rejection": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 18
+        },
+        "offer": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 8
+        },
+        "other": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 24
+        }
+      },
+      "confusion_matrix": {
+        "applied": {
+          "applied": 25,
+          "online_assessment": 0,
+          "interview": 0,
+          "rejection": 0,
+          "offer": 0,
+          "other": 0,
+          "error": 0
+        },
+        "online_assessment": {
+          "applied": 0,
+          "online_assessment": 20,
+          "interview": 0,
+          "rejection": 0,
+          "offer": 0,
+          "other": 0,
+          "error": 0
+        },
+        "interview": {
+          "applied": 0,
+          "online_assessment": 0,
+          "interview": 25,
+          "rejection": 0,
+          "offer": 0,
+          "other": 0,
+          "error": 0
+        },
+        "rejection": {
+          "applied": 0,
+          "online_assessment": 0,
+          "interview": 0,
+          "rejection": 18,
+          "offer": 0,
+          "other": 0,
+          "error": 0
+        },
+        "offer": {
+          "applied": 0,
+          "online_assessment": 0,
+          "interview": 0,
+          "rejection": 0,
+          "offer": 8,
+          "other": 0,
+          "error": 0
+        },
+        "other": {
+          "applied": 0,
+          "online_assessment": 0,
+          "interview": 0,
+          "rejection": 0,
+          "offer": 0,
+          "other": 24,
+          "error": 0
+        }
+      }
+    },
+    "extraction": {
+      "n": 96,
+      "company": 0.9792,
+      "role": 0.9792,
+      "deadline": 0.9896,
+      "interview_datetime": 0.9896
+    },
+    "routing": {
+      "precision": 0.8667,
+      "recall": 1.0,
+      "tp": 13,
+      "fp": 2,
+      "fn": 0,
+      "tn": 105
+    },
+    "cost_latency": {
+      "cost_per_email_usd": 0.000496,
+      "total_cost_usd": 0.0595,
+      "unpriced_emails": 0,
+      "latency_p50_ms": 3976.0,
+      "latency_p95_ms": 6302.1,
+      "llm_calls": 290,
+      "input_tokens": 374493,
+      "output_tokens": 44138
+    },
+    "errors": {
+      "emails_with_errors": 0,
+      "kinds": {}
+    },
+    "edge_cases": {
+      "lookalike_spam": {
+        "n": 8,
+        "label_accuracy": 1.0
+      },
+      "portal_notification": {
+        "n": 5,
+        "label_accuracy": 1.0
+      },
+      "timezone_ambiguous": {
+        "n": 5,
+        "label_accuracy": 1.0
+      }
+    }
+  },
+  "draft_acceptance": null
+}

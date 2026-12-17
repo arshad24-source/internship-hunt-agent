@@ -87,12 +87,24 @@ review-routing precision/recall, draft acceptance rate (from production audit da
 cost per email, and p50/p95 latency. CI fails if accuracy drops more than 2 points from
 [evals/results/baseline.json](evals/results/baseline.json).
 
-| run | dataset | n | label acc | company | role | deadline | interview dt | review P | review R | $/email |
-|---|---|---|---|---|---|---|---|---|---|---|
-| keyword-baseline | synthetic_hard_v1 | 120 | 10.0% | 10.4% | 20.8% | 70.8% | 74.0% | 0.0% | 0.0% | 0 |
-| keyword-baseline | synthetic_v1 | 300 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 0 |
+| run | dataset | n | label acc | company | role | deadline | interview dt | review P | review R | $/email | p50 / p95 latency |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| keyword baseline (regex) | hard | 120 | 10.0% | 10.4% | 20.8% | 70.8% | 74.0% | 0.0% | 0.0% | $0 | <2 ms |
+| Claude Haiku 5.5 | hard | 120 | **100.0%** | 97.9% | 97.9% | 99.0% | 99.0% | 86.7% | **100.0%** | **$0.0005** | 4.0 / 6.3 s |
+| Claude Sonnet 5.5 | hard | 120 | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | $0.0090 | 4.7 / 7.0 s |
 
-_Model rows are added once the live runs are done (they need an Anthropic API key)._
+(Each model runs every LLM step: classify, extract, draft. Run on 2026-12-17.)
+
+What this shows:
+- Keywords fail on paraphrased emails (10% accuracy). Both LLMs get every label right.
+- Haiku's only real misses were two genuine job emails it flagged as possible scams. It sent
+  them to human review instead of acting, so that is the safe way to fail. Review recall is
+  100% for both models: every email that needed a human was flagged.
+- Sonnet is perfect but costs about 18× more per email. That's why the configured pipeline uses
+  Haiku for classify, extract and plan, and Sonnet only for the draft that a human reads.
+- Limitation: both models saturate this synthetic set, so it can't separate them further. The
+  next step is a harder adversarial split and a small hand-labelled real set kept in
+  `data/private/`, never committed.
 
 ## Tracing
 
