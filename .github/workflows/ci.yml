@@ -25,6 +25,21 @@ jobs:
           uv run python evals/run_evals.py --baseline --no-write --check-baseline
           --dataset evals/datasets/synthetic_v1.jsonl
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
   live-eval-subset:
     # Small real-model eval. Runs only when the repo has an ANTHROPIC_API_KEY secret.
     # First time: run locally with --update-baseline and commit evals/results/baseline.json.

@@ -103,6 +103,16 @@ class ExecutorConfig(_Strict):
     backoff_seconds: float = Field(ge=0)
 
 
+class DemoConfig(_Strict):
+    """Public demo limits. Enforced in the API, not the UI."""
+
+    daily_spend_cap_usd: float = Field(ge=0)
+    rate_limit_per_minute: int = Field(ge=1)
+    inbox_size: int = Field(ge=1, le=300)
+    dataset: str  # repo-relative path to a synthetic dataset
+    sync_batch: int = Field(ge=1, le=50)
+
+
 class Settings(_Strict):
     candidate: CandidateConfig
     labels: list[Label]
@@ -114,6 +124,7 @@ class Settings(_Strict):
     plan: PlanConfig
     calendar: CalendarConfig
     executor: ExecutorConfig
+    demo: DemoConfig
 
     @model_validator(mode="after")
     def _every_node_model_is_priced(self) -> Settings:

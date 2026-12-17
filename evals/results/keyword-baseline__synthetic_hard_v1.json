@@ -3,8 +3,8 @@
   "model": "none (regex)",
   "dataset": "synthetic_hard_v1",
   "limit": null,
-  "timestamp": "2026-12-17T05:55:07+00:00",
-  "git_sha": "5e03688",
+  "timestamp": "2026-12-17T06:06:05+00:00",
+  "git_sha": "a3196e2",
   "prompt_versions": [
     "classify:v1",
     "draft:v1",
@@ -128,8 +128,8 @@
       "cost_per_email_usd": 0.0,
       "total_cost_usd": 0.0,
       "unpriced_emails": 0,
-      "latency_p50_ms": 0.6,
-      "latency_p95_ms": 1.5,
+      "latency_p50_ms": 0.7,
+      "latency_p95_ms": 1.7,
       "llm_calls": 184,
       "input_tokens": 0,
       "output_tokens": 0

@@ -1,6 +1,6 @@
 ## keyword-baseline on `synthetic_hard_v1` (n=120)
 
-- model: `none (regex)`   git: `5e03688`   run: 2026-12-17T05:55:07+00:00
+- model: `none (regex)`   git: `a3196e2`   run: 2026-12-17T06:06:05+00:00
 
 | metric | value |
 |---|---|
@@ -13,7 +13,7 @@
 | review routing recall | 0.0% |
 | draft acceptance (prod audit log) | n/a |
 | cost per email (USD) | 0.0 |
-| latency p50 / p95 (ms) | 0.6 / 1.5 |
+| latency p50 / p95 (ms) | 0.7 / 1.7 |
 
 Confusion matrix (rows = gold, columns = predicted):
 

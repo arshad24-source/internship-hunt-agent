@@ -233,7 +233,8 @@ def update_baseline(result: dict[str, Any], key: str, path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     data[key] = {m: _get(result["metrics"], m) for m in GATED_METRICS}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8",
+                    newline="\n")
 
 
 def _git_sha() -> str | None:
@@ -284,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         table = comparison_table(results)
         print(table)
         if not args.no_write:
-            (args.out_dir / "comparison.md").write_text(table, encoding="utf-8")
+            (args.out_dir / "comparison.md").write_text(table, encoding="utf-8", newline="\n")
         return 0
 
     settings = get_settings()
@@ -331,8 +332,8 @@ def main(argv: list[str] | None = None) -> int:
         stem = f"{name}__{dataset}" + (f"__n{args.limit}" if args.limit else "")
         args.out_dir.mkdir(parents=True, exist_ok=True)
         (args.out_dir / f"{stem}.json").write_text(json.dumps(result, indent=2) + "\n",
-                                                   encoding="utf-8")  # fmt: skip
-        (args.out_dir / f"{stem}.md").write_text(md, encoding="utf-8")
+                                                   encoding="utf-8", newline="\n")  # fmt: skip
+        (args.out_dir / f"{stem}.md").write_text(md, encoding="utf-8", newline="\n")
         runs = REPO_ROOT / "runs"
         runs.mkdir(exist_ok=True)
         with (runs / f"eval_{stem}.jsonl").open("w", encoding="utf-8", newline="\n") as f:

@@ -4,9 +4,9 @@ A personal agentic workflow that reads job-related emails, classifies them, extr
 updates an application tracker, drafts replies and proposes calendar events. **It never sends
 email or touches a calendar without a human approval recorded in the database.**
 
-> Status: Phases 1–3 done: synthetic data, LangGraph workflow with approval interrupt, Postgres
-> tracker and audit log, MCP server with mocked Gmail and Calendar, eval harness, and Langfuse
-> tracing.
+> Status: Phases 1–4 done: synthetic data, LangGraph workflow with approval interrupt, Postgres
+> tracker and audit log, MCP server with mocked Gmail and Calendar, eval harness, Langfuse tracing,
+> FastAPI + React approval UI, and a Docker image for the public demo. Phase 5 (real Gmail) is next.
 
 ## Workflow
 
@@ -54,6 +54,21 @@ uv run python -m agent tracker                        # application tracker
 uv run python -m agent audit                          # audit log
 uv run python -m mcp_server                           # MCP tool server (stdio)
 ```
+
+## Web app (approval queue, inbox, tracker, outbox, audit, evals)
+
+```bash
+uv run fastapi dev api/main.py        # API on :8000, demo mode, seeded fake inbox
+cd web && npm install && npm run dev  # UI on :5173 (proxies /api to :8000)
+```
+
+Or as one container: `docker build -t hunt . && docker run -p 8000:8000 hunt`, then open
+http://localhost:8000. [render.yaml](render.yaml) deploys the same image as the public demo.
+
+**Demo mode** (default, `HUNT_MODE=demo`) runs on synthetic emails with its own database and mock
+mailbox and calendar. It can't reach Google, it refuses to share the personal database, it
+rate-limits writes, and it caps LLM spend per day. These rules are enforced in
+[api/runtime.py](api/runtime.py), not the UI. **Personal mode** needs `HUNT_API_TOKEN`.
 
 ## Evals
 

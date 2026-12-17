@@ -75,3 +75,11 @@ calendar:
 executor:
   max_attempts: 3
   backoff_seconds: 1.0
+
+# Public demo mode (HUNT_MODE=demo). Fake inbox only; these limits are enforced by the API.
+demo:
+  daily_spend_cap_usd: 1.00   # hard stop for LLM spend per UTC day; demo falls back to no LLM
+  rate_limit_per_minute: 20   # per client, for state-changing requests
+  inbox_size: 24              # synthetic emails seeded on start / reset
+  dataset: evals/datasets/synthetic_v1.jsonl
+  sync_batch: 8               # emails processed per "sync" click

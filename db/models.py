@@ -162,6 +162,16 @@ class AuditLog(Base):
     details: Mapped[dict[str, Any]] = mapped_column(default=dict)
 
 
+class LLMSpend(Base):
+    """Per-UTC-day LLM spend, used to enforce the demo's hard daily cap across restarts."""
+
+    __tablename__ = "llm_spend"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)  # YYYY-MM-DD (UTC)
+    usd: Mapped[float] = mapped_column(default=0.0)
+    calls: Mapped[int] = mapped_column(Integer, default=0)
+
+
 # --- Mock Google services (tests and demo mode only) -------------------------------------------
 
 

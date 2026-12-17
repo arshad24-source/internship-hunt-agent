@@ -137,3 +137,25 @@ lighter path that keeps cost and usage tracking in the Langfuse UI.
 - CI gate: `evals/results/baseline.json` keyed by `<run>@<dataset>[:limit]`. CI fails if any gated
   metric drops by more than `--max-drop` (default 0.02). The offline baseline gate always runs; a
   30-email live Haiku subset runs only when the repo has an `ANTHROPIC_API_KEY` secret.
+
+## 2026-12-17 — Phase 4: demo isolation lives in the backend runtime
+`api/runtime.py` decides the mode from `HUNT_MODE` at startup. Demo mode uses its own DB
+(`DEMO_DATABASE_URL`, default local SQLite) and refuses to start if that URL is the personal
+`DATABASE_URL`. It only builds the mock Gmail/Calendar, and it checks their types after start.
+`require_personal_mode()` is the guard that every real Google backend (Phase 5) must call. The UI
+has no say in any of this.
+
+## 2026-12-17 — Phase 4: demo limits
+- Rate limit: an in-memory sliding window per client IP on state-changing endpoints (fine for one
+  instance; no Redis dependency). `HUNT_TRUST_PROXY=1` reads `X-Forwarded-For` behind Render or Fly.
+- Spend cap: `SpendCappedLLM` checks the per-UTC-day `llm_spend` row before each call. Past the
+  cap it switches to the free keyword baseline instead of failing. The demo defaults to the
+  baseline; Claude is used only with `HUNT_DEMO_LLM=live` and a key.
+- Personal mode for now uses a bearer token (`HUNT_API_TOKEN`). Phase 5 adds Google sign-in
+  limited to the allowlist.
+
+## 2026-12-17 — Phase 4: one container
+FastAPI serves the built React app from `web/dist`, so there's one Docker image, one service and
+no CORS. Dependencies: `fastapi[standard]` (stack-mandated; it brings uvicorn and httpx for
+tests). The frontend uses React, Vite and TypeScript with no UI library or router: hash tabs and
+plain CSS keep it small.

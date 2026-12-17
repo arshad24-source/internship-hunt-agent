@@ -1,0 +1,23 @@
+# Render blueprint for the public demo (fake inbox, no Google access).
+# Personal mode is not deployed publicly.
+services:
+  - type: web
+    name: internship-hunt-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: HUNT_MODE
+        value: demo
+      - key: HUNT_TRUST_PROXY
+        value: "1"
+      - key: HUNT_DEMO_LLM
+        value: baseline        # set to "live" and add ANTHROPIC_API_KEY to use Claude (capped)
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: HUNT_ENV
+        value: demo

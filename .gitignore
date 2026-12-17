@@ -26,3 +26,9 @@ Thumbs.db
 # Local databases
 *.db
 *.sqlite3
+
+# Demo database and frontend build
+data/demo/
+web/node_modules/
+web/dist/
+*.tsbuildinfo
