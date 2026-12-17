@@ -1,6 +1,6 @@
 # Business values and model choices. Code reads these; never hard-code them.
 
-# Who drafts are written for. Demo/synthetic persona; personal mode (Phase 5) overrides it.
+# Who drafts are written for. Demo/synthetic persona; personal mode uses HUNT_CANDIDATE_NAME from .env.
 candidate:
   name: "Sam Tan"
 

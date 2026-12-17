@@ -193,8 +193,10 @@ def cmd_google_status(args: argparse.Namespace) -> int:
         print(f"not connected: {e}")
         return 1
     cfg = get_settings().personal
-    print(f"connected as {address}\n  reads:  {cfg.gmail_query} (max {cfg.max_emails_per_sync}"
-          f" per sync)\n  replies: {cfg.reply_mode} mode\n  calendar: {cfg.calendar_id}")
+    print(
+        f"connected as {address}\n  reads:  {cfg.gmail_query} (max {cfg.max_emails_per_sync}"
+        f" per sync)\n  replies: {cfg.reply_mode} mode\n  calendar: {cfg.calendar_id}"
+    )
     return 0
 
 

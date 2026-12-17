@@ -233,8 +233,9 @@ def update_baseline(result: dict[str, Any], key: str, path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     data[key] = {m: _get(result["metrics"], m) for m in GATED_METRICS}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8",
-                    newline="\n")
+    path.write_text(
+        json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 def _git_sha() -> str | None:
@@ -257,8 +258,11 @@ def _parser() -> argparse.ArgumentParser:
                      "anthropic:claude-haiku-5-5")  # fmt: skip
     who.add_argument("--configured", action="store_true", help="per-node models from settings")
     who.add_argument("--compare", nargs="+", type=Path, help="result JSON files to tabulate")
-    p.add_argument("--nodes", default="classify,extract,draft",
-                   help="nodes --model applies to (default: classify,extract,draft)")
+    p.add_argument(
+        "--nodes",
+        default="classify,extract,draft",
+        help="nodes --model applies to (default: classify,extract,draft)",
+    )
     p.add_argument("--name", help="run name (default derived from model)")
     p.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     p.add_argument("--limit", type=int)
@@ -320,8 +324,9 @@ def main(argv: list[str] | None = None) -> int:
         "limit": args.limit,
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
         "git_sha": _git_sha(),
-        "prompt_versions": sorted({f"{u.node}:v{u.prompt_version}" for p in preds
-                                   for u in p.llm_usage}),  # fmt: skip
+        "prompt_versions": sorted(
+            {f"{u.node}:v{u.prompt_version}" for p in preds for u in p.llm_usage}
+        ),  # fmt: skip
         "metrics": compute(pairs),
         "draft_acceptance": draft_acceptance(args.acceptance_db) if args.acceptance_db else None,
     }

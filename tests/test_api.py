@@ -248,7 +248,8 @@ class TestSpendCap:
             def structured(self, node, schema, prompt):
                 Costly.calls += 1
                 return schema.model_validate(out), LLMUsage(
-                    node=node, provider="fake", model="m", prompt_version=1, cost_usd=0.6)
+                    node=node, provider="fake", model="m", prompt_version=1, cost_usd=0.6
+                )
 
         fallback = FakeLLM({"classify": lambda p: out})
         llm = SpendCappedLLM(Costly(), fallback, SpendLedger(sf), cap_usd=1.0)

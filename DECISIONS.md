@@ -192,3 +192,16 @@ live run, but it bypassed the `TRACE_FIELDS` allowlist. `LangfuseTracer` now pas
   bodies truncated to 8000 chars. The agent never changes labels or read state.
 - **Known limitation:** replies go to the `From` address. A `Reply-To` header is ignored for now,
   which matters for no-reply senders; draft mode lets the owner fix this before sending.
+
+## 2026-12-17 — Phase 5 fixes found in live use
+- **Listing vs. the per-sync cap:** the first live syncs listed only the newest 20 ids *before*
+  deduplication, so once those were processed, older mail was never reached. Now all matches (up
+  to 500) are listed oldest first, and the cap of 20 counts only new emails.
+- **Flagged emails with nothing to approve now reach the queue.** A low-confidence "other", a
+  suspected scam or a failed model call used to be flagged in the DB but produced no action, so it
+  never appeared in the approval queue. They now create a `review_email` action. Executing it has
+  no external side effect; it only records that a human looked. Chosen over a separate
+  "review" list because the queue is the one place the owner already checks.
+- **Draft signature:** drafts were signed with the demo persona even in personal mode. The real
+  name now comes from `HUNT_CANDIDATE_NAME` in `.env`, is read only in personal mode, and never
+  enters the repo or the public demo.

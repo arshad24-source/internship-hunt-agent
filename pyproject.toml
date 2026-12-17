@@ -1,6 +1,7 @@
 [project]
 name = "internship-hunt-agent"
 version = "0.1.0"
+description = "LangGraph agent that triages internship emails from Gmail, tracks applications and drafts replies and calendar events behind a human-approval gate."
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",

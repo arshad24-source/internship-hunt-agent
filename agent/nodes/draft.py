@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from agent.config import Settings
 from agent.llm import LLMClient
+from agent.mode import candidate_name
 from agent.nodes._common import call_llm
 from agent.nodes.normalize import format_datetime, unverified_references
 from agent.prompt_loader import load_prompt, render_email
@@ -28,7 +29,7 @@ def draft_node(state: PipelineState, llm: LLMClient, settings: Settings) -> dict
     ambiguous = bool(normalized and normalized.timezone_ambiguous)
     prompt = load_prompt("draft").render(
         email=render_email(email),
-        candidate_name=settings.candidate.name,
+        candidate_name=candidate_name(settings.candidate.name),
         kind=kind.value,
         company=(extraction and extraction.company) or "unknown",
         role=(extraction and extraction.role) or "unknown",

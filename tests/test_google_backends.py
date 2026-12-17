@@ -164,7 +164,12 @@ ORIGINAL = {
             {"name": "Message-ID", "value": "<orig-123@acme.example>"},
         ],
         "parts": [
-            {"mimeType": "text/html", "body": {"data": b64("<p>Hi</p><p>Join <a href='https://meet.example/j/1'>here</a></p>")}},  # noqa: E501
+            {
+                "mimeType": "text/html",
+                "body": {
+                    "data": b64("<p>Hi</p><p>Join <a href='https://meet.example/j/1'>here</a></p>")
+                },
+            },  # noqa: E501
             {"mimeType": "text/plain", "body": {"data": b64("Hi Sam,\r\nInterview on Friday.")}},
             {"mimeType": "application/pdf", "filename": "offer.pdf", "body": {"attachmentId": "a"}},
         ],
@@ -204,8 +209,14 @@ class TestParsing:
         assert rec.received_at == datetime(2026, 1, 5, 2, 0, tzinfo=UTC)
 
     def test_html_only_body_keeps_links(self) -> None:
-        payload = {"mimeType": "text/html", "body": {"data": b64(
-            "<style>.x{}</style><div>Interview</div><a href='https://meet.example/j/9'>Join</a>")}}
+        payload = {
+            "mimeType": "text/html",
+            "body": {
+                "data": b64(
+                    "<style>.x{}</style><div>Interview</div><a href='https://meet.example/j/9'>Join</a>"
+                )
+            },
+        }
         text = extract_body(payload, 1000)
         assert "Interview" in text and "https://meet.example/j/9" in text and ".x{}" not in text
 
@@ -376,7 +387,11 @@ class TestIsolationAndAuth:
 
     def test_minimum_scopes_only(self) -> None:
         assert sorted(s.rsplit("/", 1)[1] for s in google_auth.SCOPES) == [
-            "calendar.events", "gmail.compose", "gmail.readonly", "gmail.send"]
+            "calendar.events",
+            "gmail.compose",
+            "gmail.readonly",
+            "gmail.send",
+        ]
 
     def test_no_destructive_gmail_calls_in_code(self) -> None:
         root = Path(__file__).resolve().parent.parent
@@ -396,3 +411,15 @@ class TestIsolationAndAuth:
         assert use_google_backends()
         monkeypatch.setenv("HUNT_BACKEND", "mock")
         assert not use_google_backends()
+
+
+def test_candidate_name_is_personal_only(monkeypatch) -> None:
+    from agent.mode import candidate_name
+
+    monkeypatch.setenv("HUNT_CANDIDATE_NAME", "Real Person")
+    monkeypatch.setenv("HUNT_MODE", "demo")
+    assert candidate_name("Sam Tan") == "Sam Tan"  # the demo never shows the real name
+    monkeypatch.setenv("HUNT_MODE", "personal")
+    assert candidate_name("Sam Tan") == "Real Person"
+    monkeypatch.setenv("HUNT_CANDIDATE_NAME", "  ")
+    assert candidate_name("Sam Tan") == "Sam Tan"

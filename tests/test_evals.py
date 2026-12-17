@@ -76,8 +76,9 @@ class TestMetrics:
 
     def test_routing_precision_recall(self) -> None:
         pairs = [
-            Pair(_gold(Label.OTHER, expect_needs_review=True), _pred(Label.OTHER,
-                 needs_review=True)),  # fmt: skip
+            Pair(
+                _gold(Label.OTHER, expect_needs_review=True), _pred(Label.OTHER, needs_review=True)
+            ),  # fmt: skip
             Pair(_gold(Label.OTHER, expect_needs_review=True), _pred(Label.OTHER)),
             Pair(_gold(Label.APPLIED), _pred(Label.APPLIED, needs_review=True)),
         ]

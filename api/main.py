@@ -24,6 +24,7 @@ from sqlalchemy import select
 from agent import approvals
 from agent.config import REPO_ROOT
 from agent.inbox import decide_and_resume, sync_inbox
+from agent.mode import candidate_name
 from api.runtime import DemoIsolationError, Mode, Runtime
 from api.security import RateLimiter, check_token, client_key
 from db.models import (
@@ -102,7 +103,7 @@ def create_app(runtime: Runtime | None = None) -> FastAPI:
         return {
             "mode": r.mode.value,
             "llm": r.llm_kind,
-            "candidate": r.settings.candidate.name,
+            "candidate": candidate_name(r.settings.candidate.name),
             "spend_today_usd": round(spent, 4),
             "daily_spend_cap_usd": r.settings.demo.daily_spend_cap_usd
             if r.mode is Mode.DEMO else None,
