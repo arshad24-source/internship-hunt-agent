@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hunt}
       POSTGRES_DB: ${POSTGRES_DB:-hunt}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"  # set POSTGRES_PORT in .env if 5432 is taken
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
