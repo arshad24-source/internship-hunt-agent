@@ -214,3 +214,7 @@ sending. The agent tags the calendar events it creates and only ever lists its o
 
 - [CLAUDE.md](CLAUDE.md): the project spec and its non-negotiable rules.
 - [DECISIONS.md](DECISIONS.md): design choices and why each option was chosen.
+
+## License
+
+[MIT](LICENSE)
