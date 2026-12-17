@@ -15,6 +15,7 @@ from agent.tracing import (
     NoopTracer,
     RecordingTracer,
     _drop_payload,
+    _only_our_spans,
     email_ref,
     get_tracer,
     tracing_configured,
@@ -128,3 +129,15 @@ def test_tracing_off_in_tests_and_without_keys(monkeypatch) -> None:
     monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
     monkeypatch.setattr("agent.tracing.load_dotenv", lambda: None)
     assert not tracing_configured()
+
+
+def test_only_our_spans_are_exported() -> None:
+    """Third-party OTel spans (e.g. the Anthropic SDK's) bypass the field allowlist: drop them."""
+    from types import SimpleNamespace as NS
+
+    ours = NS(instrumentation_scope=NS(name="langfuse-sdk"))
+    sdk = NS(instrumentation_scope=NS(name="com.anthropic.sdk.python"))
+    http = NS(instrumentation_scope=None)
+    assert _only_our_spans(ours)
+    assert not _only_our_spans(sdk)
+    assert not _only_our_spans(http)

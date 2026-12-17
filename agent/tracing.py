@@ -3,7 +3,8 @@
 Privacy rule: no prompt, email, draft, or output text ever leaves the process. A trace carries
 only the fields in `TRACE_FIELDS` (node, model, token counts, cost, latency, prompt version, stop
 reason) plus the exception *class name* on failure. A `mask` function on the Langfuse client drops
-any input/output payload as a second line of defence, in case someone later passes one.
+any input/output payload as a second line of defence, and `should_export_span` drops spans created
+by other libraries (e.g. the Anthropic SDK's own OpenTelemetry spans).
 
 Tracing is on when LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set (env or .env) and
 HUNT_TRACING is not "off". Otherwise every call goes to a no-op tracer, so nothing here is
@@ -116,6 +117,20 @@ def _drop_payload(*, data: Any, **_: Any) -> Any:
     return None
 
 
+LANGFUSE_SCOPE = "langfuse-sdk"
+
+
+def _only_our_spans(span: Any) -> bool:
+    """Export only spans this module creates.
+
+    Other libraries emit OpenTelemetry spans too; the Anthropic SDK, for example, adds an
+    `anthropic.messages.create` span with account/workspace ids and a second copy of the cost.
+    Those bypass `TRACE_FIELDS`, so they are dropped here (allowlist by instrumentation scope).
+    """
+    scope = getattr(span, "instrumentation_scope", None)
+    return getattr(scope, "name", None) == LANGFUSE_SCOPE
+
+
 class _LangfuseSpan:
     def __init__(self, observation: Any) -> None:
         self._obs = observation
@@ -145,7 +160,11 @@ class LangfuseTracer:
         if client is None:
             from langfuse import Langfuse  # imported lazily: only needed when tracing is on
 
-            client = Langfuse(mask=_drop_payload, environment=os.getenv("HUNT_ENV", "development"))
+            client = Langfuse(
+                mask=_drop_payload,
+                should_export_span=_only_our_spans,
+                environment=os.getenv("HUNT_ENV", "development"),
+            )
         self._client = client
 
     def llm_call(self, node: str, model: str) -> Span:

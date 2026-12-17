@@ -159,3 +159,10 @@ FastAPI serves the built React app from `web/dist`, so there's one Docker image,
 no CORS. Dependencies: `fastapi[standard]` (stack-mandated; it brings uvicorn and httpx for
 tests). The frontend uses React, Vite and TypeScript with no UI library or router: hash tabs and
 plain CSS keep it small.
+
+## 2026-12-17 — Export only our own spans to Langfuse
+The Anthropic SDK (2.x) emits its own OpenTelemetry span per request (`anthropic.messages.create`).
+Langfuse's exporter picked these up, adding Anthropic organization/workspace/request ids and a
+second copy of each call's cost, which doubles cost totals. It had no message content in the first
+live run, but it bypassed the `TRACE_FIELDS` allowlist. `LangfuseTracer` now passes
+`should_export_span` so only spans from the `langfuse-sdk` scope are exported (verified live).
